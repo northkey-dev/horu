@@ -2,6 +2,10 @@
 
 Release numbers follow `package.json`. The app, the laptop service and the Chrome extension share one number.
 
+## 1.7.0 (2026-11-24)
+
+**The phone clears chapters far behind your place by itself:** finish chapter 70 and chapters 69 and 70 stay, 1-68 are removed from the phone (also the ones saved by hand). It runs when you finish a chapter and at the start of every Sync, before new chapters are saved, so the phone no longer fills up with read chapters. The laptop is unchanged.
+
 ## 1.6.6 (2026-11-18)
 
 **Horu on the computer:** the manga reader takes the keyboard (← next page, → page before, the other way round on the English side; Space / Page Down, Page Up; Esc closes the word sheet or the zoom). README: new part *On the computer too* (tray → *Open Horu* or http://localhost:7317, same inbox, library and place as the phone; what stays per device). Laptop unchanged.

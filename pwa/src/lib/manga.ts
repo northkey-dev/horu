@@ -337,9 +337,11 @@ export async function syncOffline(onProgress?: (p: SyncProgress) => void, keepRe
   const manifest = await get<(Omit<OfflineEntry, 'cachedAt'> & { files: string[] })[]>('/api/manga/offline');
   await mangaApi.library().catch(() => undefined);
   const cache = await caches.open(CACHE);
+  // Far behind your place goes first, so the new chapters have room.
+  let removed = 0;
+  for (const m of new Set(Object.values(offlineIndex()).map((c) => c.mangaKey))) removed += await trimBehind(m, cache);
   const index = offlineIndex();
   const wanted = new Set(manifest.map((c) => c.key));
-  let removed = 0;
   for (const entry of Object.values(index)) {
     const finishedLongAgo = entry.finishedAt && Date.now() - Date.parse(entry.finishedAt) > keepReadDays * 86400_000;
     // Chapters saved by hand stay until they are removed by hand.
@@ -445,6 +447,34 @@ export function markFinishedOffline(key: string): void {
     index[key].finishedAt = new Date().toISOString();
     writeJson(INDEX_KEY, index);
   }
+  if (index[key]) void trimBehind(index[key].mangaKey).catch(() => undefined);
+}
+
+/** Chapters behind the last one read that stay on the phone as a buffer: finish 70 and 69 and 70 stay, 1-68 go. */
+const KEEP_BEHIND = 2;
+
+/**
+ * Removes the chapters far behind your place from this phone (also the ones saved by hand): the last chapter read
+ * and the one before it stay. The place counts as read up to the chapter before the one you are in.
+ */
+export async function trimBehind(mangaKey: string, cache?: Cache): Promise<number> {
+  if (!canCache()) return 0;
+  const index = offlineIndex();
+  const mine = Object.values(index).filter((c) => c.mangaKey === mangaKey);
+  const place = mangaApi.cachedLibrary().find((m) => m.key === mangaKey)?.chapterKey;
+  const done = Math.max(
+    ...mine.filter((c) => c.finishedAt).map((c) => c.order),
+    place && index[place] ? index[place].order - 1 : -Infinity,
+  );
+  const old = mine.filter((c) => c.order <= done - KEEP_BEHIND);
+  if (!old.length) return 0;
+  const store = cache ?? (await caches.open(CACHE));
+  for (const entry of old) {
+    await removeOffline(store, entry);
+    delete index[entry.key];
+  }
+  writeJson(INDEX_KEY, index);
+  return old.length;
 }
 
 // ---- progress & mining, queued while offline ----

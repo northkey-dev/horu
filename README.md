@@ -281,7 +281,7 @@ Open a manga from the library to see its chapters. States: *Queued*, *Loading* (
 | Pause or resume everything | **Pause all** / **Resume all** (shown when more than one chapter is busy) |
 | Delete a finished chapter | **Edit** (next to *Chapters*), then **Delete**. It is removed from the laptop and the phone. |
 | Read it without waiting, or without the laptop | **Save on phone** next to a ready chapter. Its pages are stored on the phone and open instantly. |
-| Free the phone's space | **Edit**, then **Off phone** (the chapter stays on the laptop) |
+| Free the phone's space | Nothing to do: chapters far behind your place leave the phone by themselves (finish chapter 70: 69 and 70 stay, 1-68 go). One chapter by hand: **Edit**, then **Off phone** (it stays on the laptop) |
 | Save everything you read onto the phone | **Read → Sync** (the *On this phone* box). **Stop** ends it; what was saved stays. |
 | Run the text recognition again (for chapters from an older Horu) | **Edit**, then **Read text again** on a chapter, or **Read the text of all chapters again**. About eight seconds per page; the pages are counted under the chapter, it stays readable, and a phone fetches the new text with its next sync. |
 | Stop preparing new chapters of a manga | **Mark as paused** (and *Mark as reading* to continue) |
@@ -294,7 +294,7 @@ Open a manga from the library to see its chapters. States: *Queued*, *Loading* (
 About saving on the phone:
 - It works from the hosted app and over Tailscale (https). Over plain home Wi-Fi without https the phone has no storage for it and the button is not shown.
 - The laptop has to be reachable while saving. Afterwards it is not needed to read.
-- A chapter you save by hand stays until you take it off the phone with **Off phone**. Chapters saved by *Sync* are cleared a few days after you finished them, or when they are no longer being prepared.
+- A chapter you save by hand stays until you take it off the phone with **Off phone**, or until you are two chapters past it: the phone keeps the last chapter you finished and the one before, and removes everything older (when you finish a chapter and at the start of each Sync). Chapters saved by *Sync* are cleared a few days after you finished them, or when they are no longer being prepared.
 - A colour chapter is roughly 10 to 40 MB. iOS may clear a web app's storage when the phone runs short on space; then save it again.
 
 ### Settings → Manga
