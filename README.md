@@ -282,7 +282,7 @@ Open a manga from the library to see its chapters. States: *Queued*, *Loading* (
 | Delete a finished chapter | **Edit** (next to *Chapters*), then **Delete**. It is removed from the laptop and the phone. |
 | Read it without waiting, or without the laptop | **Save on phone** next to a ready chapter. Its pages are stored on the phone and open instantly. |
 | Free the phone's space | Nothing to do: chapters far behind your place leave the phone by themselves (finish chapter 70: 69 and 70 stay, 1-68 go). One chapter by hand: **Edit**, then **Off phone** (it stays on the laptop) |
-| Save everything you read onto the phone | **Read → Sync** (the *On this phone* box). **Stop** ends it; what was saved stays. |
+| Save everything you read onto the phone | **Read → Sync** (the *On this phone* box). **Stop** ends it; what was saved stays. Saving goes on while you read a chapter or use another screen of Horu, and the screen stays awake while it runs (iOS 16.4 or later). If the app is hidden (another app, locked screen) the phone pauses it: iOS lets a web app download only while it is open. When you come back it carries on by itself where it stopped. |
 | Run the text recognition again (for chapters from an older Horu) | **Edit**, then **Read text again** on a chapter, or **Read the text of all chapters again**. About eight seconds per page; the pages are counted under the chapter, it stays readable, and a phone fetches the new text with its next sync. |
 | Stop preparing new chapters of a manga | **Mark as paused** (and *Mark as reading* to continue) |
 | Remove a manga | **Remove** at the bottom of its page |

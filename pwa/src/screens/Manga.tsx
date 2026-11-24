@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { navigate, usePoll } from '../lib/hooks.ts';
 import { api } from '../lib/api.ts';
 import {
@@ -12,16 +12,18 @@ import {
   offlineIndex,
   pendingCount,
   removeOfflineChapter,
-  saveChapterOffline,
+  saveState,
+  startSave,
+  startSync,
+  stopSync,
+  subscribeSaves,
   remoteThumbUrl,
   setMangaSide,
-  syncOffline,
   thumbUrl,
   type LibraryManga,
   type MangaLang,
   type RemoteChapter,
   type Source,
-  type SyncProgress,
 } from '../lib/manga.ts';
 import { Reader } from './Reader.tsx';
 import { anilistMangaProgress } from '../lib/watchlist.ts';
@@ -134,8 +136,9 @@ function Home({ online }: { online: boolean }) {
     setSideState(lang);
     setMangaSide(lang);
   }
-  const [sync, setSync] = useState<SyncProgress>();
-  const syncAbort = useRef<AbortController>();
+  // Saving runs outside this screen: it goes on while you read, and shows its progress when you are back.
+  const saves = useSyncExternalStore(subscribeSaves, saveState);
+  const sync = saves.sync;
   const [storage, setStorage] = useState<{ bytes: number; chapters: number; readBytes: number; readChapters: number; phone?: number }>();
   const [message, setMessage] = useState<string>();
   const [error, setError] = useState<string>();
@@ -184,22 +187,6 @@ function Home({ online }: { online: boolean }) {
     return () => clearInterval(id);
   }, [online]);
 
-  async function runSync() {
-    setError(undefined);
-    setSync({ done: 0, total: 0 });
-    syncAbort.current = new AbortController();
-    try {
-      const { added, removed } = await syncOffline(setSync, undefined, syncAbort.current.signal);
-      setMessage(added || removed ? `Offline: ${added} chapter(s) saved, ${removed} removed.` : 'Everything is already on this phone.');
-    } catch (e) {
-      if (syncAbort.current.signal.aborted) setMessage('Stopped. The chapters saved so far stay; Sync carries on with the rest.');
-      else setError(describeError(e));
-    } finally {
-      setSync(undefined);
-      force((n) => n + 1);
-    }
-  }
-
   async function importFile(file: File) {
     setMessage(`Importing ${file.name}…`);
     try {
@@ -242,8 +229,8 @@ function Home({ online }: { online: boolean }) {
           </button>
         ))}
       </div>
-      {error && <div className="banner error">{error}</div>}
-      {message && <div className="banner info">{message}</div>}
+      {(error ?? saves.error) && <div className="banner error">{error ?? saves.error}</div>}
+      {(message ?? saves.message) && <div className="banner info">{message ?? saves.message}</div>}
       {pending > 0 && <div className="banner">{pending} offline action(s) waiting for the laptop.</div>}
 
       {last && (
@@ -312,7 +299,7 @@ function Home({ online }: { online: boolean }) {
                     <div style={{ width: `${sync.total ? (100 * sync.done) / sync.total : 5}%` }} />
                   </div>
                 </div>
-                <button className="small" onClick={() => syncAbort.current?.abort()}>
+                <button className="small" onClick={stopSync}>
                   Stop
                 </button>
               </>
@@ -324,7 +311,7 @@ function Home({ online }: { online: boolean }) {
                     <span className="num">{Object.keys(offline).length}</span> chapters · sync before you leave
                   </div>
                 </div>
-                <button className="small" onClick={runSync}>
+                <button className="small" onClick={() => void startSync()}>
                   Sync
                 </button>
               </>
@@ -404,23 +391,11 @@ function LocalDetail({ mangaKey, online }: { mangaKey: string; online: boolean }
   const [error, setError] = useState<string>();
   const [editing, setEditing] = useState(false);
   const [acting, setActing] = useState<string>();
-  // Chapters being saved on this phone, with the share done
-  const [saving, setSaving] = useState<Record<string, number>>({});
+  // Chapters being saved on this phone, with the share done (the saving itself runs outside this screen)
+  const savesNow = useSyncExternalStore(subscribeSaves, saveState);
+  const saving = savesNow.chapters;
 
-  async function saveOnPhone(key: string) {
-    setError(undefined);
-    setSaving((m) => ({ ...m, [key]: 0 }));
-    try {
-      await saveChapterOffline(key, (share) => setSaving((m) => ({ ...m, [key]: share })));
-    } catch (e) {
-      setError(describeError(e));
-    } finally {
-      setSaving((m) => {
-        const { [key]: _done, ...rest } = m;
-        return rest;
-      });
-    }
-  }
+  const saveOnPhone = (key: string) => void startSave(key);
 
   /** Runs a download action and shows the new state right away. */
   async function act(key: string, fn: () => Promise<unknown>) {
@@ -535,7 +510,7 @@ function LocalDetail({ mangaKey, online }: { mangaKey: string; online: boolean }
           </div>
         </div>
       </div>
-      {error && <div className="banner error">{error}</div>}
+      {(error ?? savesNow.error) && <div className="banner error">{error ?? savesNow.error}</div>}
       {manga?.notJapanese && !english && (
         <div className="banner error">
           This edition is in Chinese, not Japanese: {manga.source} lists it as Japanese anyway. No more chapters are prepared. Remove it and look for the manga in another source.

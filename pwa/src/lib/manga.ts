@@ -427,6 +427,121 @@ export async function saveChapterOffline(key: string, onProgress?: (share: numbe
   writeJson(INDEX_KEY, index);
 }
 
+// ---- saving that carries on by itself ----
+//
+// Sync and Save on phone live here, not in a screen: leaving the screen (to read a chapter, say) does not stop them,
+// the screen stays awake while they run, and when the phone suspends the app (another app, a locked screen) and the
+// app comes back, they go on where they stopped (pages already saved stay). A suspended app cannot download: iOS gives
+// a web app no time in the background.
+
+export type SaveState = { sync?: SyncProgress; chapters: Record<string, number>; message?: string; error?: string };
+
+let saves: SaveState = { chapters: {} };
+const saveListeners = new Set<() => void>();
+const patchSaves = (p: Partial<SaveState>): void => {
+  saves = { ...saves, ...p };
+  saveListeners.forEach((l) => l());
+  void keepAwake();
+};
+export const subscribeSaves = (l: () => void): (() => void) => {
+  saveListeners.add(l);
+  return () => void saveListeners.delete(l);
+};
+export const saveState = (): SaveState => saves;
+
+let awake: WakeLockSentinel | undefined;
+let waking = false;
+/** The screen does not lock while something is being saved (iOS 16.4 and later; elsewhere it is simply skipped). */
+async function keepAwake(): Promise<void> {
+  if (waking) return;
+  const busy = Boolean(saves.sync) || Object.keys(saves.chapters).length > 0;
+  waking = true;
+  try {
+    if (busy && !awake && document.visibilityState === 'visible' && navigator.wakeLock) {
+      awake = await navigator.wakeLock.request('screen');
+      awake.addEventListener('release', () => (awake = undefined));
+    } else if (!busy && awake) {
+      const lock = awake;
+      awake = undefined;
+      await lock.release();
+    }
+  } catch {
+    // no wake lock here (or the battery saver said no): saving works anyway
+  } finally {
+    waking = false;
+  }
+}
+
+/** A failure of the connection, which a second try can fix (not a full phone or a chapter the laptop lacks). */
+const retryable = (e: unknown): boolean => e instanceof TypeError || (e as Error).name === 'TimeoutError' || /stalling/.test((e as Error).message);
+
+const resumers = new Map<string, () => void>();
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    void keepAwake();
+    for (const [id, run] of [...resumers]) {
+      resumers.delete(id);
+      run();
+    }
+  });
+}
+
+/** Runs a save; a lost connection is tried again three times, and after that when the app is back in front. */
+async function persevere(id: string, task: () => Promise<void>, giveUp: (e: unknown) => void, resume: () => void, attempt = 0): Promise<void> {
+  try {
+    await task();
+  } catch (e) {
+    if (!retryable(e)) return giveUp(e);
+    if (document.visibilityState === 'visible' && attempt < 3) {
+      await new Promise((r) => setTimeout(r, 3000));
+      return persevere(id, task, giveUp, resume, attempt + 1);
+    }
+    resumers.set(id, resume);
+    giveUp(e);
+  }
+}
+
+let syncCtl: AbortController | undefined;
+
+/** Saves what the laptop has prepared for the manga being read; keeps going while you read or the app is away. */
+export async function startSync(keepReadDays?: number): Promise<void> {
+  if (saves.sync) return;
+  const ctl = (syncCtl = new AbortController());
+  resumers.delete('sync');
+  patchSaves({ sync: { done: 0, total: 0 }, message: undefined, error: undefined });
+  await persevere(
+    'sync',
+    async () => {
+      const { added, removed } = await syncOffline((p) => patchSaves({ sync: p }), keepReadDays, ctl.signal);
+      patchSaves({ message: added || removed ? `Offline: ${added} chapter(s) saved, ${removed} removed.` : 'Everything is already on this phone.' });
+    },
+    (e) => (ctl.signal.aborted ? patchSaves({ message: 'Stopped. The chapters saved so far stay; Sync carries on with the rest.' }) : patchSaves({ error: `${describeError(e)} It carries on when you are back.` })),
+    () => void startSync(keepReadDays),
+  );
+  patchSaves({ sync: undefined });
+}
+
+export function stopSync(): void {
+  resumers.delete('sync');
+  syncCtl?.abort();
+}
+
+/** Save on phone for one chapter, with the same staying power. */
+export async function startSave(key: string): Promise<void> {
+  if (key in saves.chapters) return;
+  resumers.delete(key);
+  patchSaves({ chapters: { ...saves.chapters, [key]: 0 }, error: undefined });
+  await persevere(
+    key,
+    () => saveChapterOffline(key, (share) => patchSaves({ chapters: { ...saves.chapters, [key]: share } })),
+    (e) => patchSaves({ error: retryable(e) ? `${describeError(e)} Saving carries on when you are back.` : describeError(e) }),
+    () => void startSave(key),
+  );
+  const { [key]: _done, ...rest } = saves.chapters;
+  patchSaves({ chapters: rest });
+}
+
 /** Removes a chapter's offline copy from this phone. */
 export async function removeOfflineChapter(key: string): Promise<void> {
   const index = offlineIndex();

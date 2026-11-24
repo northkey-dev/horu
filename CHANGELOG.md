@@ -2,6 +2,10 @@
 
 Release numbers follow `package.json`. The app, the laptop service and the Chrome extension share one number.
 
+## 1.7.1 (2026-11-24)
+
+**Saving on the phone carries on:** *Sync* and *Save on phone* no longer stop when you leave the Manga screen (read a chapter while the rest saves; the progress is there when you return). The screen stays awake while saving, and when the app was hidden and comes back, or the connection dropped, saving continues by itself (three retries, then at the next return). A hidden or locked iPhone app is suspended by iOS and cannot download meanwhile; that cannot be changed from a web app. The laptop is unchanged.
+
 ## 1.7.0 (2026-11-24)
 
 **The phone clears chapters far behind your place by itself:** finish chapter 70 and chapters 69 and 70 stay, 1-68 are removed from the phone (also the ones saved by hand). It runs when you finish a chapter and at the start of every Sync, before new chapters are saved, so the phone no longer fills up with read chapters. The laptop is unchanged.
