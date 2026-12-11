@@ -16,6 +16,7 @@ import { insightsRouter } from './insights.ts';
 import { analyticsRouter, snapshotVocab } from './analytics.ts';
 import { backupRouter, startBackups } from './backup.ts';
 import { pushRouter, startReminders } from './reminder.ts';
+import { startSeasonWatch } from './seasons.ts';
 import { screenRouter } from './screen.ts';
 import { textRouter } from './text.ts';
 import { hookRouter } from './hook.ts';
@@ -131,6 +132,7 @@ server.listen(PORT, '0.0.0.0', () => {
   setTimeout(snapshot, 20_000).unref();
   setInterval(snapshot, 3 * 3_600_000).unref();
   startReminders();
+  startSeasonWatch();
   startBackups();
   startListSync();
   startMangaWorker();

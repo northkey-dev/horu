@@ -177,7 +177,7 @@ export type Creator = { name: string; native?: string; roles: string[] };
  * `status`: AniList's FINISHED, RELEASING, NOT_YET_RELEASED, CANCELLED or HIATUS. `aired`: episodes out so far while
  * an anime airs (AniList knows the next one). `volumes`: manga volumes once AniList counts them.
  */
-export type MediaDetail = Media & { description?: string; url?: string; creators: Creator[]; status?: string; aired?: number; volumes?: number };
+export type MediaDetail = Media & { description?: string; url?: string; creators: Creator[]; status?: string; aired?: number; volumes?: number; start?: string };
 
 const STATUS: Record<string, string> = { FINISHED: 'Finished', RELEASING: 'Ongoing', NOT_YET_RELEASED: 'Not out yet', CANCELLED: 'Cancelled', HIATUS: 'On hiatus' };
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -186,7 +186,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
  * How far a title is: "Finished · 24 episodes", "Ongoing · 11 of 24 episodes out", "Ongoing · 1 volume so far". AniList
  * leaves the chapter count of a running manga open, so there is none then.
  */
-export function releaseLine(d: Pick<MediaDetail, 'type' | 'status' | 'episodes' | 'chapters' | 'aired' | 'volumes' | 'format'>): { status?: string; count?: string } {
+export function releaseLine(d: Pick<MediaDetail, 'type' | 'status' | 'episodes' | 'chapters' | 'aired' | 'volumes' | 'format'> & { start?: string }): { status?: string; count?: string } {
   const status = d.status ? STATUS[d.status] : undefined;
   const running = d.status === 'RELEASING' || d.status === 'HIATUS';
   let count: string | undefined;
@@ -199,6 +199,8 @@ export function releaseLine(d: Pick<MediaDetail, 'type' | 'status' | 'episodes' 
     if (parts.length) count = parts.join(' · ') + (running ? ' so far' : '');
     else if (running) count = 'chapter count still open';
   }
+  const when = d.status === 'NOT_YET_RELEASED' ? whenText(d.start) : '';
+  if (when) count = [`Starts ${when}`, count].filter(Boolean).join(' · ');
   return { status, count };
 }
 
@@ -226,12 +228,13 @@ export async function mediaDetail(id: number): Promise<MediaDetail> {
     siteUrl: string | null;
     status: string | null;
     volumes: number | null;
+    startDate?: RawDate;
     nextAiringEpisode: { episode: number } | null;
     staff: { edges: StaffEdge[] } | null;
   };
   const r = await gql<{ Media: R }>(
     '',
-    `query ($id: Int) { Media(id: $id) { ${FIELDS} description(asHtml: false) siteUrl status volumes nextAiringEpisode { episode } staff(sort: [RELEVANCE, ROLE], perPage: 12) { edges { role node { name { full native } } } } } }`,
+    `query ($id: Int) { Media(id: $id) { ${FIELDS} description(asHtml: false) siteUrl status volumes startDate { year month day } nextAiringEpisode { episode } staff(sort: [RELEVANCE, ROLE], perPage: 12) { edges { role node { name { full native } } } } } }`,
     { id },
   );
   const description = r.Media.description
@@ -251,10 +254,28 @@ export async function mediaDetail(id: number): Promise<MediaDetail> {
     status: opt(r.Media.status),
     aired: next ? next - 1 : undefined,
     volumes: opt(r.Media.volumes),
+    start: dateString(r.Media.startDate),
   };
 }
 
 // ---------------------------------------------------------------- seasons
+
+type RawDate = { year?: number | null; month?: number | null; day?: number | null } | null | undefined;
+/** AniList's split date as "2027-01-04" (month or day 00 when only partly known); undefined when not even the year is known. */
+export function dateString(d: RawDate): string | undefined {
+  if (!d?.year) return undefined;
+  const pad = (n?: number | null) => String(n ?? 0).padStart(2, '0');
+  return `${d.year}-${pad(d.month)}-${pad(d.day)}`;
+}
+
+/** "2027-01-04" → "4 Jan 2027"; a month only → "Jan 2027"; a year only → "2027". */
+export function whenText(start?: string): string {
+  const [y, m, d] = (start ?? '').split('-').map(Number);
+  if (!y) return '';
+  if (!m) return String(y);
+  const month = new Date(Date.UTC(2000, m - 1, 1)).toLocaleString('en', { month: 'short', timeZone: 'UTC' });
+  return d ? `${d} ${month} ${y}` : `${month} ${y}`;
+}
 
 /** One part of a series (a season, film, special) with how far it is and when it started (`start`: "2023-07-06", for order). */
 export type Part = Media & { status?: string; aired?: number; start?: string };
@@ -263,10 +284,8 @@ const PART_FIELDS = `${FIELDS} status startDate { year month day } nextAiringEpi
 type RawPart = RawMedia & { status: string | null; startDate?: { year?: number | null; month?: number | null; day?: number | null } | null; nextAiringEpisode: { episode: number } | null };
 
 function toPart(r: RawPart): Part {
-  const d = r.startDate;
-  const pad = (n?: number | null) => String(n ?? 0).padStart(2, '0');
   const next = r.nextAiringEpisode?.episode;
-  return { ...toMedia(r), status: opt(r.status), aired: next ? next - 1 : undefined, start: d?.year ? `${d.year}-${pad(d.month)}-${pad(d.day)}` : undefined };
+  return { ...toMedia(r), status: opt(r.status), aired: next ? next - 1 : undefined, start: dateString(r.startDate) };
 }
 
 /** Parts without a start date (announced, no date yet) go last; otherwise by start date. */
@@ -347,6 +366,23 @@ export function seriesSummary(parts: Part[], currentId: number): { next?: Part; 
     if (series.length > 1 && series.every((p) => p.chapters)) out.total = `${series.reduce((a, p) => a + p.chapters!, 0)} chapters in all`;
   }
   return out;
+}
+
+/** A direct sequel of a title, with the title it follows. */
+export type Sequel = Part & { parentId: number; parentTitle: string };
+
+/** The direct sequels of the given titles (25 titles per call), for watching out for new seasons. */
+export async function sequelsOf(ids: number[]): Promise<Sequel[]> {
+  type R = { Page: { media: { id: number; title: RawMedia['title']; relations: { edges: { relationType: string; node: RawPart | null }[] } | null }[] } };
+  const out = new Map<number, Sequel>();
+  for (let i = 0; i < ids.length; i += 25) {
+    const r = await gql<R>('', `query ($ids: [Int]) { Page(perPage: 25) { media(id_in: $ids) { id title { romaji english native } relations { edges { relationType node { ${PART_FIELDS} } } } } } }`, { ids: ids.slice(i, i + 25) });
+    for (const m of r.Page.media)
+      for (const e of m.relations?.edges ?? [])
+        if (e.relationType === 'SEQUEL' && e.node?.type === 'ANIME' && !out.has(e.node.id))
+          out.set(e.node.id, { ...toPart(e.node), parentId: m.id, parentTitle: m.title.english || m.title.romaji || m.title.native || `#${m.id}` });
+  }
+  return [...out.values()];
 }
 
 let viewer: { token: string; id: number } | undefined;

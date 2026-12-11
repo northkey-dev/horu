@@ -31,7 +31,9 @@ webpush.setVapidDetails(SUBJECT, db.vapid.publicKey, db.vapid.privateKey);
 
 const save = () => writeJsonAtomic(FILE, db);
 
-async function broadcast(payload: { title: string; body: string; tag?: string }): Promise<number> {
+export const hasDevices = () => db.subs.length > 0;
+
+export async function broadcast(payload: { title: string; body: string; tag?: string; url?: string }): Promise<number> {
   let sent = 0;
   for (const sub of [...db.subs]) {
     try {

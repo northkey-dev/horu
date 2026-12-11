@@ -145,6 +145,8 @@ export type Settings = {
   /** Push reminder when the daily goal is still open at `reminderTime` (HH:MM, laptop time). */
   reminderEnabled: boolean;
   reminderTime: string;
+  /** Push when a sequel of an anime you watched or marked as seen is announced, gets a date or starts airing */
+  seasonAlerts: boolean;
   /** Extra folder (e.g. in OneDrive) that gets a copy of the daily backup; empty = only data/backups */
   backupFolder: string;
   /** Word preview on the Watch screen / on a manga page */

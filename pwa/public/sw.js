@@ -61,15 +61,19 @@ self.addEventListener('push', (event) => {
   } catch {
     // plain text payload
   }
-  event.waitUntil(self.registration.showNotification(data.title || 'Horu', { body: data.body || '', icon: BASE + 'icon-192.png', tag: data.tag || 'horu-goal' }));
+  event.waitUntil(self.registration.showNotification(data.title || 'Horu', { body: data.body || '', icon: BASE + 'icon-192.png', tag: data.tag || 'horu-goal', data: { url: typeof data.url === 'string' && data.url.startsWith('#/') ? data.url : '' } }));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const target = BASE + (event.notification.data?.url ?? ''); // e.g. "#/list/title/123": a season alert opens that anime
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (list) => {
       const open = list.find((c) => 'focus' in c);
-      return open ? open.focus() : self.clients.openWindow(BASE);
+      if (!open) return self.clients.openWindow(target);
+      const focused = await open.focus();
+      if (event.notification.data?.url && focused && 'navigate' in focused) await focused.navigate(target).catch(() => undefined);
+      return focused;
     }),
   );
 });

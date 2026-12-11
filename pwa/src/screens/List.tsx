@@ -27,7 +27,7 @@ import {
   type ForYou,
 } from '../lib/watchlist.ts';
 import { isMarked, liveItems, markedItems, onList, type MarkKind, type Media, type MediaKind, type Watchlist } from '../../../shared/watchlist.ts';
-import { releaseLine, seriesSummary, type Chart, type MediaDetail, type Part, type Series } from '../../../shared/anilist.ts';
+import { mediaByIds, releaseLine, seriesSummary, type Chart, type MediaDetail, type Part, type Series } from '../../../shared/anilist.ts';
 import type { Recommendation, SeedWhy } from '../../../shared/recommend.ts';
 import type { JimakuEntry } from '../../../shared/types.ts';
 import { Icon } from '../components/Icon.tsx';
@@ -111,6 +111,24 @@ function Lists({ route }: { route: string[] }) {
   const [open, setOpen] = useState<{ media: Media; because?: Recommendation['because'] }>();
 
   useEffect(() => void syncList(), []);
+
+  // A season alert opens #/list/title/<AniList id>: show that title's sheet, then go back to the plain list.
+  const wanted = route[0] === 'title' ? Number(route[1]) : 0;
+  useEffect(() => {
+    if (!wanted) return;
+    let gone = false;
+    void mediaByIds([wanted]).then(([m]) => {
+      if (gone) return;
+      if (m) {
+        setTypeState(m.type);
+        setOpen({ media: m });
+      }
+      navigate('list');
+    }, () => navigate('list'));
+    return () => {
+      gone = true;
+    };
+  }, [wanted]);
 
   function setType(t: MediaKind) {
     setTypeState(t);

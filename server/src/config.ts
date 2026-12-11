@@ -59,6 +59,7 @@ const DEFAULT_SETTINGS: Settings = {
   dailyGoalXp: 40,
   reminderEnabled: false,
   reminderTime: '19:00',
+  seasonAlerts: true,
   backupFolder: '',
   prepBeforeWatch: true,
   prepBeforeRead: true,
