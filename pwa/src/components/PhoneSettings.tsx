@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useEventTick } from '../lib/hooks.ts';
 import { buildBackup, restoreBackup } from '../lib/backup.ts';
 import { shareFile } from '../lib/cards.ts';
+import { kanjiPerDay, setKanjiPerDay, setWordsPerDay, wordsPerDay } from '../lib/learnPrefs.ts';
 import { localMoments, phoneJimakuKey, quickContinue, setPhoneJimakuKey, setQuickContinue, setTranslatesAhead, setWordByWord, translatesAhead, wordByWord } from '../lib/phone.ts';
 
 // Settings → This phone: what the phone needs to watch without the laptop. Stored on the phone only.
@@ -51,7 +52,30 @@ export function PhoneSettings() {
         )}
       </div>
       <p className="footnote">Used when the episode runs on a TV or the laptop is off: the phone loads subtitles itself and keeps your marks until the laptop is back.</p>
+      <LearnGoals />
       <PhoneBackup />
+    </>
+  );
+}
+
+/** Learn mode: how many new kanji and words a day (reviews are never limited). */
+function LearnGoals() {
+  const [kanji, setKanji] = useState(String(kanjiPerDay()));
+  const [words, setWords] = useState(String(wordsPerDay()));
+  return (
+    <>
+      <h2>Learn</h2>
+      <div className="group">
+        <label className="field">
+          <span>New kanji a day</span>
+          <input type="number" inputMode="numeric" min={1} max={30} value={kanji} onChange={(e) => setKanji(e.target.value)} onBlur={() => (setKanjiPerDay(Number(kanji)), setKanji(String(kanjiPerDay())))} />
+        </label>
+        <label className="field">
+          <span>New words a day</span>
+          <input type="number" inputMode="numeric" min={1} max={50} value={words} onChange={(e) => setWords(e.target.value)} onBlur={() => (setWordsPerDay(Number(words)), setWords(String(wordsPerDay())))} />
+        </label>
+      </div>
+      <p className="footnote">Reviews are never limited: whatever is due comes first under Today. After the goal, a lesson still offers more.</p>
     </>
   );
 }

@@ -250,6 +250,36 @@ export function loadKanjidic(): Promise<Record<string, KanjiInfo>> {
   return kanjidic;
 }
 
+const dictFiles = new Map<string, Promise<unknown>>();
+
+/**
+ * A data file the laptop builds next to the dictionaries (`/dict/<name>`, e.g. strokes.json), loaded like KANJIDIC:
+ * from the phone's dictionary cache, else from the laptop, else from the copy shipped with the app.
+ */
+export function loadDictJson<T>(name: string, missing: string): Promise<T> {
+  const key = `/dict/${name}`;
+  let file = dictFiles.get(key) as Promise<T> | undefined;
+  if (!file) {
+    file = (async () => {
+      const cache = 'caches' in self ? await caches.open(DICT_CACHE) : undefined;
+      const cached = await cache?.match(key);
+      if (cached) return (await cached.json()) as T;
+      const fresh = await Promise.resolve()
+        .then(() => fetch(laptopUrl(key), { signal: AbortSignal.timeout(30_000) }))
+        .catch(() => undefined);
+      const text = fresh?.ok ? await fresh.text() : await shippedText(`dict/${name}.gz`);
+      if (text === undefined) throw new Error(missing);
+      await cache?.put(key, new Response(text, { headers: { 'Content-Type': 'application/json' } }));
+      return JSON.parse(text) as T;
+    })().catch((err) => {
+      dictFiles.delete(key);
+      throw err;
+    });
+    dictFiles.set(key, file);
+  }
+  return file;
+}
+
 /** KANJIDIC entries for the kanji in `text`; characters it does not know are left out. */
 export async function kanjiInfo(text: string): Promise<Record<string, KanjiInfo>> {
   if (!kanjiOf(text).length) return {};

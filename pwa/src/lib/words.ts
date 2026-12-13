@@ -82,6 +82,13 @@ export async function statusOf(words: string[]): Promise<Record<string, WordStat
   return Object.fromEntries(words.map((w) => [w, l.status[w] ?? state?.status[w] ?? (set.has(w) ? 4 : undefined)]));
 }
 
+/** Only the status you set yourself (tapping a word, learning it), without what known-word sources assume. */
+export async function handStatusOf(words: string[]): Promise<Record<string, WordStatus | undefined>> {
+  await load();
+  const l = await localState();
+  return Object.fromEntries(words.map((w) => [w, l.status[w] ?? state?.status[w]]));
+}
+
 export async function knownCheck(words: string[]): Promise<Record<string, boolean>> {
   const set = await knownSet();
   return Object.fromEntries(words.map((w) => [w, set.has(w)]));

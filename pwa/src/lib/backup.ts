@@ -12,7 +12,7 @@ const MAGIC = 'horu-phone-backup';
 /** localStorage entries that are not the user's data: pairing, secrets, copies of downloads. */
 const SKIP_LOCAL = /^(horu-laptop|horu-jimaku-key|horu-anilist$|horu-offline-chapters|horu-chapter-pages|horu-dict|horu-kuromoji|horu-manga|horu-pending|horu-flash)/;
 /** IndexedDB entries that hold the user's own data (the rest is a copy of what the laptop said). */
-const KEEP_STORE = /^(cues:|text:|times:)|^(texts|words-local|kanji-skill|kanji-seen|kanji-levels|card-queue|watchlist)$/;
+const KEEP_STORE = /^(cues:|text:|times:)|^(texts|words-local|kanji-skill|word-skill|kanji-seen|kanji-levels|card-queue|watchlist)$/;
 const MEDIA = 'horu-local-media';
 
 export type Backup = {
@@ -143,7 +143,7 @@ export async function restoreBackup(file: File): Promise<string> {
     const have = (await recall<unknown>(k))?.value;
     let next: unknown = value;
     if (have !== undefined) {
-      if (k === 'kanji-skill') next = mergeSkill(have as SkillMap, value as SkillMap);
+      if (k === 'kanji-skill' || k === 'word-skill') next = mergeSkill(have as SkillMap, value as SkillMap);
       else if (k === 'watchlist') next = mergeLists(have as Watchlist, cleanList(value));
       else if (k === 'kanji-seen') next = [...new Set([...String(have), ...String(value)])].join('');
       else if (!k.startsWith('cues:') && !k.startsWith('text:') && !k.startsWith('times:')) next = mergeValue(have, value);

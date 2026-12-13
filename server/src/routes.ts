@@ -18,9 +18,11 @@ import { ocrAvailable } from './manga/prepare.ts';
 import { wordsReadByDay } from './text.ts';
 import { cardMade, wordState } from './knownWords.ts';
 import { getSkill, mergeIntoSkill } from './kanjiSkill.ts';
+import { getWordSkill, mergeIntoWordSkill } from './wordSkill.ts';
 import { aiExamples, aiLog, aiLogStats, aiNote, cardsWaiting, createCard, recordPhoneAnswer, translateOnLaptop } from './cards.ts';
 import { cardsHere } from './anki.ts';
 import { kanjiInfo, KANJI_GZ } from './kanji.ts';
+import { ensureLearnData, LEARN_GZ, STROKES_GZ } from './learnData.ts';
 import { DICT_GZ, dictMeta, dictState, ensureDictionary, lookupIndex } from './dict.ts';
 import { toHiragana, tokenizer } from './japanese.ts';
 import { extensionState } from './extensionHub.ts';
@@ -97,6 +99,9 @@ export function apiRouter(): express.Router {
   // The kanji collection (shared/kanjiSkill.ts): the quiz progress, kept here as a copy.
   r.get('/kanji/skill', h(() => getSkill()));
   r.put('/kanji/skill', h((req) => mergeIntoSkill(req.body)));
+  // Learn mode's word progress (shared/wordSkill.ts), kept the same way.
+  r.get('/words/skill', h(() => getWordSkill()));
+  r.put('/words/skill', h((req) => mergeIntoWordSkill(req.body)));
   r.post(
     '/kanji',
     h((req) => kanjiInfo(String(req.body?.text ?? '').slice(0, 200))),
@@ -591,6 +596,19 @@ export function dictRouter(): express.Router {
     res.set({ 'Content-Type': 'application/json', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-cache' });
     fs.createReadStream(KANJI_GZ).pipe(res);
   });
+  // Learn mode: stroke order and kanji levels / JLPT words (server/src/learnData.ts).
+  for (const [route, gz] of [
+    ['/strokes.json', STROKES_GZ],
+    ['/learn.json', LEARN_GZ],
+  ] as const)
+    r.get(route, (_req, res) => {
+      if (!fs.existsSync(gz)) {
+        void ensureLearnData();
+        return void res.status(503).json({ error: 'Learn data is still downloading' });
+      }
+      res.set({ 'Content-Type': 'application/json', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-cache' });
+      fs.createReadStream(gz).pipe(res);
+    });
   // kuromoji's browser loader gunzips these itself, so serve them as plain bytes.
   r.use('/kuromoji', express.static(KUROMOJI_DICT, { setHeaders: (res) => res.setHeader('Content-Type', 'application/octet-stream') }));
   return r;

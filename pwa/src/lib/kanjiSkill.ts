@@ -39,6 +39,18 @@ export async function saveRound(c: Collection, kanji: string, correct: boolean):
   return { ...c, skill };
 }
 
+/** The kanji of your marks, the most often met first (the "From my anime & manga" path). Empty without the laptop. */
+export async function animeKanji(): Promise<string[]> {
+  const counts = new Map<string, number>();
+  for (const m of await api.moments(300).catch(() => [])) {
+    if (m.status === 'discarded') continue;
+    for (const c of kanjiOf(m.cardSentence ?? m.candidates[m.matchedIndex ?? 0]?.text ?? m.candidates[0]?.text ?? '')) counts.set(c, (counts.get(c) ?? 0) + 1);
+  }
+  // Kanji met while reading count once each, after the marked ones of the same count.
+  for (const k of await seenKanji()) if (!counts.has(k)) counts.set(k, 0.5);
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([k]) => k);
+}
+
 // ---- kanji met while reading ----
 
 /** Kanji that appeared in what you read (finished chapters), kept as one string. */

@@ -9,7 +9,9 @@ Horu is GPL-3.0-or-later. It uses the following. Versions as of 1.0.0; the in-ap
 | [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) via [jmdict-simplified](https://github.com/scriptin/jmdict-simplified) | CC BY-SA 4.0, © Electronic Dictionary Research and Development Group ([licence](https://www.edrdg.org/edrdg/licence.html)) | Word lookups. Downloaded at first start, shipped in the app build. |
 | [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) via jmdict-simplified | CC BY-SA 4.0, © EDRDG | Kanji meanings and readings. |
 | IPA dictionary (in kuromoji.js) | NAIST/ICOT permissive licence | Word splitting. |
-| [open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) | MIT | JLPT word lists (downloaded when needed). |
+| [open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) | MIT | JLPT word lists N5–N1: the known-words baseline and the Words tab of Learn mode (downloaded when needed). |
+| [KanjiVG](https://kanjivg.tagaini.net) | CC BY-SA 3.0, © Ulrich Apel and contributors | Stroke order of the 2136 jouyou kanji (animation, tracing and writing checks). Downloaded at first start into `data/dict/strokes.json`, shipped in the app build; that file stays under CC BY-SA 3.0. |
+| [kanji-data](https://github.com/davidluzgouveia/kanji-data) | MIT, © David Gouveia | JLPT level (N5–N1), frequency and stroke count of each jouyou kanji, for the kanji learning paths. Downloaded at first start into `data/dict/learn.json`. |
 | [Pepper&Carrot](https://www.peppercarrot.com) by David Revoy | CC BY 4.0 | Demo manga in the README screenshots only. |
 
 ## JavaScript (production dependencies, with their dependencies)

@@ -5,6 +5,7 @@ import { statusOf } from '../lib/words.ts';
 import type { WordStatus } from '../../../shared/words.ts';
 import { printedReading, type Printed } from '../../../shared/readings.ts';
 import { WordSheet } from './WordSheet.tsx';
+import type { TranslateInput } from '../../../shared/ai.ts';
 
 // Japanese text where every word can be tapped for a dictionary lookup. With `highlight`, words not known
 // yet are underlined (new strongly, status 1-3 fainter), like the browser extension does on web pages.
@@ -24,6 +25,8 @@ type Props = {
   printed?: Printed[];
   /** Show the furigana switch under the text (the reader has one for all paragraphs) */
   furiganaToggle?: boolean;
+  /** Running text: the sentence around a tapped word, which its word sheet offers to translate */
+  sentenceAt?: (start: number, end: number) => TranslateInput;
 };
 
 const CONTENT_POS = new Set(['名詞', '動詞', '形容詞', '副詞', '形容動詞', '感動詞', '連体詞']);
@@ -38,7 +41,7 @@ function readFurigana(): boolean {
   }
 }
 
-export function TokenText({ text, target, suggested, onPick, onTokens, className = 'sentence', highlight, pickLabel, furiganaToggle = true, printed, onDismissAll }: Props) {
+export function TokenText({ text, target, suggested, onPick, onTokens, className = 'sentence', highlight, pickLabel, furiganaToggle = true, printed, onDismissAll, sentenceAt }: Props) {
   const [tokens, setTokens] = useState<Token[]>();
   const [statuses, setStatuses] = useState<Record<string, WordStatus | undefined>>();
   const [open, setOpen] = useState<number>();
@@ -133,6 +136,7 @@ export function TokenText({ text, target, suggested, onPick, onTokens, className
             if (highlight) statusOf([...new Set(tokens.filter(isWord).map((x) => x.base))]).then(setStatuses, () => undefined);
           }}
           pickLabel={pickLabel}
+          sentence={sentenceAt?.(tokens[open].start, tokens[open].end)}
           onCloseAll={
             onDismissAll &&
             (() => {

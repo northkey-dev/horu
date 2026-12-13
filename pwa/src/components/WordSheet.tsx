@@ -7,12 +7,17 @@ import { STATUSES, type WordStatus } from '../../../shared/words.ts';
 import { pitchName, type DictHit } from '../../../shared/yomitan.ts';
 import { Sheet } from './Sheet.tsx';
 import { SpeakButton } from './SpeakButton.tsx';
+import { TranslationResult, type TranslationState } from './TranslationResult.tsx';
+import { translateLine } from '../lib/cards.ts';
+import type { TranslateInput } from '../../../shared/ai.ts';
 
 // Bottom sheet with dictionary results for the tapped word (longest match first), then its kanji one by one
 // (KANJIDIC), which is also the answer when JMdict has no word at all.
 // `onPick` is offered when the caller can use a word, e.g. as card target.
 // It is drawn on the page itself, not inside the sheet it was opened from: otherwise pulling it down would pull that
 // one down too. Pulling it down closes only this sheet; a tap outside it closes both (`onCloseAll`).
+// `sentence` is offered where the word stands in running text (the text reader): the whole sentence around it
+// can be translated by the same AI as a manga bubble.
 
 type Props = {
   tokens: Token[];
@@ -22,9 +27,11 @@ type Props = {
   onCloseAll?: () => void;
   onPick?: (l: Lookup) => void;
   pickLabel?: string;
+  /** The sentence the word stands in, to translate as a whole */
+  sentence?: TranslateInput;
 };
 
-export function WordSheet({ tokens, index, onClose, onCloseAll, onPick, pickLabel = 'Use as target' }: Props) {
+export function WordSheet({ tokens, index, onClose, onCloseAll, onPick, pickLabel = 'Use as target', sentence }: Props) {
   const [results, setResults] = useState<Lookup[]>();
   const [error, setError] = useState<string>();
   const [status, setStatus] = useState<Record<string, WordStatus | undefined>>({});
@@ -64,6 +71,7 @@ export function WordSheet({ tokens, index, onClose, onCloseAll, onPick, pickLabe
         }}
       />
       <Sheet className="word-sheet" onClose={onClose}>
+        {sentence && <SentenceTranslation key={sentence.text} input={sentence} />}
         {error && <p className="muted">{error}</p>}
         {!results && !error && (
           <p className="muted row">
@@ -135,6 +143,39 @@ export function WordSheet({ tokens, index, onClose, onCloseAll, onPick, pickLabe
       </Sheet>
     </>,
     document.body,
+  );
+}
+
+/** "Translate sentence": the sentence around the tapped word, then its translation. */
+function SentenceTranslation({ input }: { input: TranslateInput }) {
+  const [translation, setTranslation] = useState<TranslationState>();
+
+  async function translate(fresh = false) {
+    setTranslation('busy');
+    try {
+      setTranslation(await translateLine(input, fresh));
+    } catch (e) {
+      setTranslation({ error: (e as Error).message });
+    }
+  }
+
+  if (!translation)
+    return (
+      <button className="ghost small sentence-translate" onClick={() => translate()}>
+        Translate sentence
+      </button>
+    );
+  return (
+    <div className="sentence-translation">
+      <p className="jp">{input.text}</p>
+      {translation === 'busy' ? (
+        <p className="muted row">
+          <span className="spinner" /> Translating…
+        </p>
+      ) : (
+        <TranslationResult translation={translation} onAgain={() => translate(true)} />
+      )}
+    </div>
   );
 }
 

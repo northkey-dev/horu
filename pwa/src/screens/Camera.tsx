@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Nav } from '../components/Nav.tsx';
 import { Icon } from '../components/Icon.tsx';
+import { currentMode } from '../lib/mode.ts';
 import { TextSheet } from '../components/TextSheet.tsx';
 import { laptopUp } from '../lib/api.ts';
 import { looksJapanese } from '../../../shared/lang.ts';
@@ -145,7 +146,7 @@ export function Camera() {
 
   return (
     <div>
-      <Nav back="Read" to="manga" />
+      <Nav back="Read" to={currentMode() === 'learn' ? 'texts' : 'manga'} />
       <h1>Camera</h1>
       {error && <div className="banner error">{error}</div>}
 

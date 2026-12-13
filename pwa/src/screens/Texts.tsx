@@ -24,11 +24,12 @@ import {
   type TextMeta,
 } from '../lib/texts.ts';
 import { Nav } from '../components/Nav.tsx';
+import { currentMode } from '../lib/mode.ts';
 import { isWord, TokenText } from '../components/TokenText.tsx';
 
 // Text reader: articles, books and pasted text with unknown words underlined. Tap a word for the dictionary
-// and its status; "Add sentence to inbox" mines the sentence around it. Words of paragraphs you read past
-// count as words read (XP on the laptop).
+// and its status, or to translate the sentence around it; "Add sentence to inbox" mines that sentence.
+// Words of paragraphs you read past count as words read (XP on the laptop).
 
 export function Texts({ id }: { id?: string }) {
   if (id === 'hook') return <GameText />;
@@ -84,7 +85,7 @@ function Library() {
 
   return (
     <div>
-      <Nav back="Manga" to="manga" />
+      {currentMode() === 'learn' ? <Nav /> : <Nav back="Manga" to="manga" />}
       <h1>Texts</h1>
       {error && <div className="banner error">{error}</div>}
 
@@ -216,8 +217,8 @@ function Library() {
   );
 }
 
-/** The sentence of a paragraph that contains [start, end). */
-function sentenceAt(text: string, start: number, end: number): string {
+/** Where the sentence of a paragraph that contains [start, end) begins and ends. */
+function sentenceRange(text: string, start: number, end: number): { from: number; to: number } {
   const ends = /[。！？!?]/g;
   let from = 0;
   let to = text.length;
@@ -229,8 +230,21 @@ function sentenceAt(text: string, start: number, end: number): string {
       break;
     }
   }
+  return { from, to };
+}
+
+/** The sentence of a paragraph that contains [start, end). */
+function sentenceAt(text: string, start: number, end: number): string {
+  const { from, to } = sentenceRange(text, start, end);
   return text.slice(from, to).trim();
 }
+
+/** The sentence around a tapped word, to translate, with up to two sentences before it as context. */
+const translateInput = (text: string, source: string) => (start: number, end: number) => {
+  const { from, to } = sentenceRange(text, start, end);
+  const before = text.slice(0, from).match(/[^。！？!?]+[。！？!?]*/g) ?? [];
+  return { text: text.slice(from, to).trim(), context: before.map((s) => s.trim()).filter(Boolean).slice(-2), source };
+};
 
 function ReadText({ id }: { id: string }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof getText>> | null>();
@@ -305,6 +319,9 @@ function ReadText({ id }: { id: string }) {
           {furigana ? 'Hide furigana' : 'Furigana'}
         </button>
       </div>
+      <p className="footnote" style={{ marginTop: 4 }}>
+        Tap a word for the dictionary, or to translate the whole sentence it stands in.
+      </p>
       {data.meta.job && <div className="banner info">The laptop is still writing the lines of this recording. Come back in a while.</div>}
       {src && (
         <div className="audio-bar">
@@ -324,6 +341,7 @@ function ReadText({ id }: { id: string }) {
             key={i}
             index={i}
             text={p}
+            source={`${data.meta.source}: ${data.meta.title}`}
             time={times?.[i]}
             current={i === current}
             onPlay={times?.[i] ? () => playFrom(times[i]) : undefined}
@@ -347,6 +365,7 @@ function ReadText({ id }: { id: string }) {
 function Paragraph({
   index,
   text,
+  source,
   time,
   current,
   onPlay,
@@ -355,6 +374,8 @@ function Paragraph({
 }: {
   index: number;
   text: string;
+  /** Where the text is from, for the translation prompt */
+  source: string;
   time?: LineTime;
   current?: boolean;
   onPlay?: () => void;
@@ -392,7 +413,7 @@ function Paragraph({
         </button>
       )}
       {near ? (
-        <TokenText text={text} className="reader-p" highlight furiganaToggle={false} onPick={onPick} pickLabel="Add sentence to inbox" />
+        <TokenText text={text} className="reader-p" highlight furiganaToggle={false} onPick={onPick} pickLabel="Add sentence to inbox" sentenceAt={translateInput(text, source)} />
       ) : (
         <div className="reader-p plain jp">{text}</div>
       )}
@@ -462,7 +483,16 @@ function GameText() {
       </p>
       <div className="reader-text">
         {lines.map((l) => (
-          <TokenText key={l.id} text={l.text} className="reader-p" highlight furiganaToggle={false} onPick={mine(l.text)} pickLabel="Add line to inbox" />
+          <TokenText
+            key={l.id}
+            text={l.text}
+            className="reader-p"
+            highlight
+            furiganaToggle={false}
+            onPick={mine(l.text)}
+            pickLabel="Add line to inbox"
+            sentenceAt={translateInput(l.text, `Game: ${title.trim() || 'a video game'}`)}
+          />
         ))}
         <div ref={end} />
       </div>

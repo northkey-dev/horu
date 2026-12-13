@@ -1,8 +1,10 @@
 import type { KanjiInfo } from './kanji.ts';
 
 // What the reader can really read, kanji by kanji: the collection of stamps. A kanji earns a stamp only by being
-// answered in the quiz (meaning and reading both right in a round). A round raises the kanji one box, at most once a
-// day, so the gold stamp (box 3) takes three days of being right; a wrong round sets it back one box.
+// answered in the quiz (meaning and reading both right in a round). A right round raises the kanji one box when the
+// box is due: boxes 1 and 2 after a day, so the gold stamp (box 3) takes three days of being right; after gold the
+// waits grow (a week, two weeks, a month … a year), so a kanji you know comes back rarely but does come back.
+// A wrong round sets it back one box.
 // Nothing else counts: not having seen the kanji, not a word in Anki (it is there after one review, forgotten or not),
 // and not the JLPT starter list (an assumption).
 
@@ -12,16 +14,42 @@ export type SkillMap = Record<string, Skill>;
 export type Level = 0 | 1 | 2;
 
 export const GOLD_BOX = 3;
+export const MAX_BOX = 8;
+/** Days to wait in each box before the next round counts (index = box). */
+export const WAIT_DAYS = [0, 1, 1, 7, 14, 30, 90, 180, 365];
+
+/** Whole days from one YYYY-MM-DD to another. */
+export function daysBetween(from: string, to: string): number {
+  const a = Date.parse(`${from}T00:00:00Z`);
+  const b = Date.parse(`${to}T00:00:00Z`);
+  return Number.isNaN(a) || Number.isNaN(b) ? Infinity : Math.round((b - a) / 86_400_000);
+}
+
+/** A stamped kanji whose wait is over: time for its next round. */
+export function isDue(skill: Skill | undefined, day: string): boolean {
+  return !!skill && skill.box > 0 && daysBetween(skill.at, day) >= WAIT_DAYS[Math.min(skill.box, MAX_BOX)];
+}
+
+/** The day a stamped kanji is due next. */
+export function dueDay(skill: Skill): string {
+  const d = new Date(`${skill.at}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + WAIT_DAYS[Math.min(skill.box, MAX_BOX)]);
+  return d.toISOString().slice(0, 10);
+}
 
 export function levelOf(skill: Skill | undefined): Level {
   return !skill ? 0 : skill.box >= GOLD_BOX ? 2 : skill.box >= 1 ? 1 : 0;
 }
 
-/** The skill after a round. A right round counts for the box once per day; a wrong one always sets it back. */
+/**
+ * The skill after a round. A right round raises the box when it is due (or the kanji has none yet); a right round
+ * before that keeps the box and its day, so practising early never delays a kanji. A wrong one always sets it back.
+ */
 export function afterRound(skill: Skill | undefined, correct: boolean, day: string): Skill {
   const s = skill ?? { box: 0, at: '', right: 0, wrong: 0 };
   if (!correct) return { box: Math.max(0, s.box - 1), at: day, right: s.right, wrong: s.wrong + 1 };
-  return { box: s.at === day && s.box > 0 ? s.box : s.box + 1, at: day, right: s.right + 1, wrong: s.wrong };
+  if (s.box > 0 && !isDue(s, day)) return { ...s, right: s.right + 1 };
+  return { box: Math.min(MAX_BOX, s.box + 1), at: day, right: s.right + 1, wrong: s.wrong };
 }
 
 /** Two copies of the skill (phone and laptop): per kanji the one with the later round wins, on a tie the higher box. */
@@ -34,16 +62,21 @@ export function mergeSkill(a: SkillMap, b: SkillMap): SkillMap {
   return out;
 }
 
+/** The stamped kanji that are due, lowest box first (the ones most at risk), then the longest waiting. */
+export function dueKanji(skill: SkillMap, day: string): string[] {
+  return Object.keys(skill)
+    .filter((k) => isDue(skill[k], day))
+    .sort((a, b) => skill[a].box - skill[b].box || skill[a].at.localeCompare(skill[b].at));
+}
+
 /**
- * The kanji for a quiz round: first those without a stamp, then stamped ones whose next box is due (not done today),
- * the lowest box first. `pool` is in the order of priority already (for example most frequent in your marks first).
+ * The kanji for a quiz round: first the stamped ones that are due (lowest box first), then those without a stamp.
+ * `pool` is in the order of priority already (for example most frequent in your marks first).
  */
 export function pickKanji(pool: string[], skill: SkillMap, day: string, count: number): string[] {
+  const due = pool.filter((k) => isDue(skill[k], day)).sort((a, b) => skill[a].box - skill[b].box);
   const fresh = pool.filter((k) => levelOf(skill[k]) === 0);
-  const due = pool
-    .filter((k) => levelOf(skill[k]) > 0 && skill[k] && skill[k].box < GOLD_BOX && skill[k].at !== day)
-    .sort((a, b) => skill[a].box - skill[b].box);
-  return [...fresh, ...due].slice(0, count);
+  return [...due, ...fresh].slice(0, count);
 }
 
 export type Question = { kanji: string; kind: 'meaning' | 'reading'; answer: string; options: string[] };

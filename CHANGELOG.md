@@ -2,6 +2,21 @@
 
 Release numbers follow `package.json`. The app, the laptop service and the Chrome extension share one number.
 
+## 1.8.0 (2026-12-13)
+
+**Learn mode: Horu as a learning app of its own.** The seal at the top left switches between two modes on the same data, each with its own tabs: *Anime & Manga* (Watch, Inbox, Read, List) and *Learn* (Today, Kanji, Words, Read, Progress). Settings is in the same menu. A link or notification for a page of the other mode switches by itself.
+- **Today:** due reviews first, then new kanji and words up to a daily goal (5 and 10, *Settings → Phone → Learn*), then reading.
+- **Kanji:** stroke order of all 2136 jouyou kanji (KanjiVG), animated stroke by stroke, also on every tile of the collection. New kanji from *Easy → hard* (all kanji without a stamp, N5 to N1, the most frequent first), a JLPT level, a school grade or your anime. A lesson goes Watch, Trace, Write from memory, Quiz; every stroke is checked for place, direction and order. Reviews with growing waits (a day up to a year; gold still takes three days); well-known kanji are sometimes written from memory instead.
+- **Words:** new words from a JLPT level (N5 to N1), *With my kanji* (words written only with kanji you have stamped) or your anime, graded Again / Hard / Good / Easy. Reviews switch between the card, picking the meaning and picking the word you hear. A word's progress sets its status, so the anime side knows what you learned.
+- **N5/N4 check:** Horu counts N5 and N4 words as known for underlining and episode difficulty. *Words → Check what you know* asks them in rounds of 50, *Know it* or *Don't know*; known ones become Known, the others are learned first.
+- *Study* is gone: its parts are now Kanji, Words and Progress (old links lead there). The Words drills from your marks are the *My anime* source of the Words tab.
+
+**Texts reader:** tap a word, then *Translate sentence* for the whole sentence it stands in (with the two sentences before as context).
+
+**New seasons:** a push when a sequel of an anime you watched or marked *Seen* gets a full date or starts airing (*Settings → Laptop → Reminder*).
+
+The laptop downloads the stroke order (KanjiVG, CC BY-SA 3.0), the kanji levels (kanji-data, MIT) and the JLPT lists N1 to N3 once at start (`data/dict/strokes.json`, `learn.json`); word progress is kept in `data/word-skill.json`, part of the backup.
+
 ## 1.7.1 (2026-11-24)
 
 **Saving on the phone carries on:** *Sync* and *Save on phone* no longer stop when you leave the Manga screen (read a chapter while the rest saves; the progress is there when you return). The screen stays awake while saving, and when the app was hidden and comes back, or the connection dropped, saving continues by itself (three retries, then at the next return). A hidden or locked iPhone app is suspended by iOS and cannot download meanwhile; that cannot be changed from a web app. The laptop is unchanged.

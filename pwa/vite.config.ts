@@ -22,6 +22,11 @@ function kuromojiDict(): Plugin {
       // KANJIDIC (server/src/kanji.ts): meanings and furigana when JMdict has no word.
       const kanjidic = path.resolve(path.dirname(jmdict), 'kanjidic.json.gz');
       if (fs.existsSync(kanjidic)) fs.copyFileSync(kanjidic, path.resolve(import.meta.dirname, 'dist/dict/kanjidic.json.gz'));
+      // Learn mode (server/src/learnData.ts): stroke order, kanji levels, JLPT words.
+      for (const name of ['strokes.json.gz', 'learn.json.gz']) {
+        const file = path.resolve(path.dirname(jmdict), name);
+        if (fs.existsSync(file)) fs.copyFileSync(file, path.resolve(import.meta.dirname, 'dist/dict', name));
+      }
     },
   };
 }

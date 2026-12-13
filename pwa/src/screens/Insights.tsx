@@ -29,7 +29,7 @@ function readTab(): Tab {
 const pct = (x: number) => `${Math.round(100 * x)}%`;
 const isActive = (d?: DayStat) => !!d && d.reviews + d.marked + d.cards + d.watchBlocks + d.chapters + (d.readBlocks ?? 0) > 0;
 
-export function Insights({ embedded = false }: { embedded?: boolean }) {
+export function Insights() {
   const { data, error, refresh } = usePoll(() => api.analytics(), 30_000);
   const [tab, setTab] = useState<Tab>(readTab);
   const [updating, setUpdating] = useState(false);
@@ -59,9 +59,9 @@ export function Insights({ embedded = false }: { embedded?: boolean }) {
 
   return (
     <div>
-      {!embedded && <Nav />}
-      {!embedded && <h1>Insights</h1>}
-      <div className="segmented tabs" role="tablist" aria-label="Insights" style={embedded ? { marginTop: 14 } : undefined}>
+      <Nav />
+      <h1>Progress</h1>
+      <div className="segmented tabs" role="tablist" aria-label="Progress">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => choose(t.id)}>
             {t.label}

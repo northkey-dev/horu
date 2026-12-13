@@ -21,7 +21,7 @@ If Horu helps your studying, a ⭐ star above helps other learners find it. Than
   <img src="docs/img/word.jpg" width="23%" alt="Word sheet with dictionary entry and word status">
   <img src="docs/img/translate.jpg" width="23%" alt="Manga speech bubble with translation and word by word list">
   <img src="docs/img/chapter-end.jpg" width="23%" alt="End of a chapter: 89% of the words understood">
-  <img src="docs/img/progress.jpg" width="23%" alt="Study tab: streak, XP and daily goal">
+  <img src="docs/img/progress.jpg" width="23%" alt="Progress: streak, XP and daily goal">
 </p>
 <p align="center"><sub>Word sheet · translate a speech bubble · end of a chapter · progress. Demo manga: “Pepper&amp;Carrot” by David Revoy (CC BY 4.0).</sub></p>
 
@@ -125,23 +125,26 @@ In the manga reader: **←** next page, **→** page before (the other way round
 
 What stays per device: settings marked *This phone*, reader options, *Fix the text* corrections, the Texts library (texts and books are kept in the device that added them), chapters saved for offline. Microphone, camera and Back Tap are phone things.
 
-## The Study tab
+## Learn mode
 
-The fifth tab, **Study**, has three parts at the top: **Practice** (what you do), **Kanji** (what you collect) and **Progress** (how you are doing).
+Horu has two modes on the same data, each with its own tab bar. **Anime & Manga** has Watch, Inbox, Read and List. **Learn** has **Today**, **Kanji**, **Words**, **Read** (the Texts reader) and **Progress**. Tap the seal at the top left of a main screen to switch modes; Settings is in the same menu. The mode is kept per device, and a link or notification for a page of the other mode switches by itself. Learn mode works on the phone alone: stroke order, kanji levels and the JLPT word lists are loaded once and kept.
+
+**Today** lists what is due: kanji and word reviews first (they keep what you learned), then new kanji and new words up to your daily goal (*Settings → Phone → Learn*, 5 kanji and 10 words by default), then reading.
+
+**Kanji** has the learning part on top and the collection below.
+- **New kanji from:** *Easy → hard* (every kanji without a stamp, by the current JLPT lists N5 to N1, the most frequent first), *JLPT* (one level), *Grade* (one school grade) or *My anime* (the kanji of your marks and reading, the most often met first). The next ones are shown; **Learn** starts a lesson.
+- **A lesson** takes each new kanji through four steps: *Watch* it being written stroke by stroke (numbered; replay, one stroke at a time, slow), with its meaning, readings and the easiest JLPT words that use it; *Trace* it over a faint copy (the dot marks where the next stroke starts); *Write* it from memory; then the *Quiz*, meaning and reading with four choices each. Both right gives the red stamp. Each stroke is checked for place, direction and order; a wrong one says what was wrong (*Stroke 3 goes the other way*, *That is stroke 5*), two misses show the stroke to copy. The writing never costs the stamp.
+- **Reviews:** a stamped kanji comes back when its wait is over: a day in boxes 1 and 2, so gold (box 3) still takes three days of being right, then a week, two weeks, a month, three months, half a year and a year. A right round before that keeps the box; a wrong one sets it back one box. From box 4 on, every other review asks you to write the kanji from memory instead of the two questions (at most one miss and no stroke shown counts as right).
+- **By JLPT level:** how many kanji of N5 … N1 have a stamp; tap one to learn that level. *Quiz a set of your choice* is the old quiz (your marks, N5, N4 or a school grade).
+- **The collection:** all 2136 jouyou kanji as tiles, by school grade. A kanji only gets a stamp by being answered in a quiz or lesson, never from having been seen and not from Anki or the JLPT starter list. *Red stamp:* a round won. *Gold stamp:* rounds won on three different days. *Outlined tile:* it appeared in something you marked or read, but has no stamp yet. Tap a tile for its meaning, its on'yomi and kun'yomi (okurigana in brackets, *ひ(く)*), its box and its stroke order.
+
+**Words** works the same way. New words come from a *JLPT* level (N5 … N1, in the list's order), *With my kanji* (JLPT words written only with kanji you have stamped, the easiest first) or *My anime* (the unknown words of your marks, the most often met first). Words you set to Known or Ignore yourself are left out; the JLPT baseline of the known-words estimate is not. A new word is a card: think of reading and meaning, *Show*, then grade yourself *Again* (it comes back in this lesson), *Hard*, *Good* or *Easy*. The example sentence comes from your own marks when one has the word. Reviews use the same waits as the kanji and take turns between the card, picking the meaning and picking the word you hear. A word's box sets its status (1, 2, 3, then Known from box 4), the same status as tapping a word in a text, so underlining and the episode difficulty know what you learned.
+
+**Check what you know** (Words, while there is something to check): Horu counts N5 and N4 words as known for underlining and episode difficulty (*Settings → Count JLPT N5 and N4 as known*). The check asks them in rounds of 50, one word at a time: *Know it* sets it to Known, *Don't know* to New, both as if set by hand, so the baseline no longer applies to that word. Words you did not know come first in the Words lessons. The word before stays on screen with its reading and meaning; *Undo* asks it again.
 
 **Progress** (the former Insights) shows your streak, daily goal, level, a calendar, last week next to the week before (XP, days studied, new words, reviews and cards), the Anki history and what you mined.
 
-**Practice** turns your own marks into drills, on the phone alone:
-- **Words:** the words with a kanji in your marked sentences that you do not know yet, most often seen first. Ten per round: look at the word and its sentence, tap *Show reading and meaning*, then *Again* (it comes back this round) or *Got it*. Three *Got it* over time lift a word to level 3 and take it off the list; *Known* stays your decision (word sheet, or a card).
-- **Kanji quiz:** a round is 8 kanji from your marks, or from the JLPT N5 or N4 list. For each kanji two questions with four choices: what it means, how it is read. Both right wins the round and gives the kanji its first stamp on the spot.
-- **Learn first:** the kanji in your marks that no word you know contains, with meaning, readings and an example, the most frequent first.
-
-**Kanji** (the collection, also reached from the quiz): all 2136 jouyou kanji as tiles, by school grade. A kanji only gets a stamp by being answered in the quiz, never from having been seen and not from Anki (a card there counts after one review, even if you forgot it since) or the JLPT starter list:
-- **Red stamp:** you won a quiz round with it (meaning and reading both right).
-- **Gold stamp:** you won rounds on three different days. A round raises the kanji one box at most once a day, and a lost round sets it back one box, so gold cannot be rushed.
-- **Outlined tile:** it appeared in something you marked or read, but has no stamp yet. Faint tile: not met yet.
-- Tap a tile for its meaning, its on'yomi and kun'yomi (okurigana in brackets, *ひ(く)*) and its box.
-The quiz takes 8 kanji a round from your marks, JLPT N5, N4 or a school grade (1 to 6). The quiz progress is kept on the phone and copied to the laptop (`data/kanji-skill.json`, part of the backup).
+Kanji and word progress are kept on the phone and copied to the laptop (`data/kanji-skill.json`, `data/word-skill.json`, both part of the backup and the phone backup). The laptop downloads the stroke order (KanjiVG), the kanji levels (kanji-data) and the JLPT lists once at start into `data/dict/` (`strokes.json`, `learn.json`).
 
 ## The List tab
 
@@ -573,7 +576,7 @@ Every option in **Settings**. The page has six tabs (the last one you used stays
 
 | Section | Option (default) | What it does |
 |---|---|---|
-| **Progress** | Daily goal XP (40) | Fills the ring on Study → Progress. About 40 XP is 20 reviews and a few marks; a card is worth 10. |
+| **Progress** | Daily goal XP (40) | Fills the ring on Learn → Progress. About 40 XP is 20 reviews and a few marks; a card is worth 10. |
 | **Reminder** | Remind me when the goal is open (off) | One notification a day, only if you have not reached your goal. The laptop has to be on. |
 | | Time (19:00) | When the reminder is sent (laptop time). |
 | | Allow notifications on this device | Per device. On iPhone: Share → Add to Home Screen first, then open Horu from the home screen (iOS 16.4 or newer). *Send a test notification* checks it. |

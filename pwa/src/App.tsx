@@ -4,7 +4,7 @@ import { flash, navigate, useEventTick, usePoll, useRoute } from './lib/hooks.ts
 import { currentSession, pendingPhone, setAnilistToken, syncPhone } from './lib/phone.ts';
 import { hasLaptop, laptopBase, parseLaptop, setLaptop } from './lib/laptop.ts';
 import { preloadJapanese } from './lib/japanese.ts';
-import { learnFromLaptop, queuedCount } from './lib/cards.ts';
+import { learnFromLaptop } from './lib/cards.ts';
 import { Icon } from './components/Icon.tsx';
 import { Watch } from './screens/Watch.tsx';
 import { Inbox } from './screens/Inbox.tsx';
@@ -15,23 +15,35 @@ import { Manga } from './screens/Manga.tsx';
 import { Texts } from './screens/Texts.tsx';
 import { Camera } from './screens/Camera.tsx';
 import { List } from './screens/List.tsx';
-import { Study, partOf } from './screens/Study.tsx';
+import { Kanji } from './screens/Kanji.tsx';
+import { Words } from './screens/Words.tsx';
+import { Insights } from './screens/Insights.tsx';
+import { Today } from './screens/Today.tsx';
+import { currentMode, HOME, modeOfPage, movedRoute, rememberPlace, setMode, type Mode } from './lib/mode.ts';
 import { Welcome, showWelcome } from './components/Welcome.tsx';
 
 // Once per start: the laptop's Anki note type, deck and learner profile, for cards the phone builds itself.
 let learned = false;
 
-/** The Study tab, under its old names too (insights, practice, kanji) so saved links keep working. */
-const STUDY = new Set(['study', 'insights', 'practice', 'kanji']);
+/** Learn pages that work fully on the phone: no "laptop not reachable" banner there. */
+const OFFLINE_FINE = new Set(['today', 'kanji', 'words']);
 
-const TABS = [
-  { path: 'watch', label: 'Watch', icon: 'watch' },
-  { path: 'inbox', label: 'Inbox', icon: 'inbox' },
-  { path: 'manga', label: 'Read', icon: 'book' },
-  { path: 'list', label: 'List', icon: 'bookmark' },
-  { path: 'study', label: 'Study', icon: 'card' },
-  { path: 'settings', label: 'Settings', icon: 'settings' },
-];
+/** The tab bar of each mode. `also`: other pages under that tab. Settings is in the mode menu. */
+const TABS: Record<Mode, { path: string; label: string; icon: string; also?: string[] }[]> = {
+  media: [
+    { path: 'watch', label: 'Watch', icon: 'watch' },
+    { path: 'inbox', label: 'Inbox', icon: 'inbox', also: ['history'] },
+    { path: 'manga', label: 'Read', icon: 'book', also: ['texts', 'camera'] },
+    { path: 'list', label: 'List', icon: 'bookmark' },
+  ],
+  learn: [
+    { path: 'today', label: 'Today', icon: 'today' },
+    { path: 'kanji', label: 'Kanji', icon: 'kanji' },
+    { path: 'words', label: 'Words', icon: 'card' },
+    { path: 'texts', label: 'Read', icon: 'book', also: ['camera'] },
+    { path: 'progress', label: 'Progress', icon: 'chart' },
+  ],
+};
 
 export function App() {
   const route = useRoute();
@@ -51,8 +63,19 @@ export function App() {
 
   useEffect(() => {
     preloadJapanese();
-    if (!location.hash) navigate('watch');
+    if (!location.hash) navigate(HOME[currentMode()]);
   }, []);
+
+  // A page of the other mode (a link, a push, the back button) switches to that mode; old Study addresses move on.
+  useEventTick('horu-mode');
+  const mode = currentMode();
+  useEffect(() => {
+    const moved = movedRoute(route);
+    if (moved) return location.replace(`#/${moved}`);
+    const own = modeOfPage(route[0] ?? '');
+    if (own && own !== currentMode()) setMode(own);
+    if (route[0] && route[0] !== 'pair' && route[0] !== 'settings') rememberPlace(own ?? currentMode(), location.hash);
+  }, [route]);
 
   // Pairing link from the laptop's QR code: #/pair?laptop=https://name.tailnet.ts.net
   useEffect(() => {
@@ -93,7 +116,7 @@ export function App() {
   useEventTick('horu-phone');
   useEventTick('horu-cards');
 
-  const [page = 'watch', arg] = route;
+  const [page = HOME[mode], arg] = route;
   // One missed check is not "away": over a relayed Tailscale link, or while the phone wakes its VPN, a single
   // poll can fail. Only two misses in a row count.
   const [misses, setMisses] = useState(0);
@@ -106,7 +129,7 @@ export function App() {
   return (
     <>
       <main className="app">
-        {offline && paired && page !== 'manga' && page !== 'texts' && page !== 'camera' && !(page === 'watch' && currentSession()) && (
+        {offline && paired && page !== 'manga' && page !== 'texts' && page !== 'camera' && !OFFLINE_FINE.has(page) && !(page === 'watch' && currentSession()) && (
           <div className="banner error" style={{ marginTop: 8 }}>
             <b>Laptop not reachable</b>
             {page === 'settings' ? '' : ' · Showing what this phone saved.'}
@@ -127,21 +150,23 @@ export function App() {
         {page === 'texts' && <Texts id={arg} />}
         {page === 'camera' && <Camera />}
         {page === 'list' && <List route={route.slice(1)} />}
-        {STUDY.has(page) && <Study {...partOf(page, arg)} />}
+        {page === 'today' && <Today />}
+        {page === 'kanji' && <Kanji sub={arg} extra={route[2]} />}
+        {page === 'words' && <Words sub={arg} extra={route[2]} />}
+        {page === 'progress' && <Insights />}
         {page === 'settings' && <Settings status={status} />}
       </main>
       {welcome && <Welcome onClose={() => setWelcome(false)} />}
       {toast && <div className="toast top">{toast}</div>}
       <nav className="tabbar">
         <div className="tabbar-inner">
-          {TABS.map((t) => {
-            const active = page === t.path || (t.path === 'inbox' && page === 'history') || (t.path === 'manga' && (page === 'texts' || page === 'camera')) || (t.path === 'study' && STUDY.has(page));
+          {TABS[mode].map((t) => {
+            const active = page === t.path || !!t.also?.includes(page);
             return (
               <a key={t.path} href={`#/${t.path}`} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined}>
                 <Icon name={t.icon} size={25} weight={1.5} />
                 {t.label}
                 {t.path === 'inbox' && inboxCount > 0 && <span className="badge">{inboxCount}</span>}
-                {t.path === 'settings' && queuedCount() > 0 && <span className="badge quiet">{queuedCount()}</span>}
               </a>
             );
           })}

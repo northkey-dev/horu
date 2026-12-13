@@ -277,6 +277,8 @@ export const api = {
   /** The kanji collection: quiz progress (the laptop keeps a copy) */
   kanjiSkill: () => request<import('../../../shared/kanjiSkill.ts').SkillMap>('GET', '/api/kanji/skill'),
   putKanjiSkill: (skill: import('../../../shared/kanjiSkill.ts').SkillMap) => request<import('../../../shared/kanjiSkill.ts').SkillMap>('PUT', '/api/kanji/skill', skill),
+  wordSkill: () => request<import('../../../shared/kanjiSkill.ts').SkillMap>('GET', '/api/words/skill'),
+  putWordSkill: (skill: import('../../../shared/kanjiSkill.ts').SkillMap) => request<import('../../../shared/kanjiSkill.ts').SkillMap>('PUT', '/api/words/skill', skill),
   /** Settings → Check everything */
   doctor: () => request<{ name: string; state: 'ok' | 'warn' | 'bad'; detail: string; fix?: string }[]>('GET', '/api/doctor', undefined, {}, 30_000),
   aiStats: () => request<{ count: number; good: number; bad: number }>('GET', '/api/ai/stats'),

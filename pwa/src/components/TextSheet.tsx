@@ -3,8 +3,7 @@ import { TokenText } from './TokenText.tsx';
 import { Sheet } from './Sheet.tsx';
 import { SpeakButton } from './SpeakButton.tsx';
 import { translateAhead, translateLine } from '../lib/cards.ts';
-import { api } from '../lib/api.ts';
-import type { Translation } from '../../../shared/ai.ts';
+import { TranslationResult, type TranslationState } from './TranslationResult.tsx';
 import type { Printed } from '../../../shared/readings.ts';
 
 // Bottom sheet for one piece of text read off a picture (a manga speech bubble, a line on a photo):
@@ -32,9 +31,8 @@ type Props = {
 };
 
 export function TextSheet({ text, readings, edited, source, context, onEdit, onMine, onReframe, onClose }: Props) {
-  const [translation, setTranslation] = useState<Translation | 'busy' | 'copied' | { error: string }>();
+  const [translation, setTranslation] = useState<TranslationState>();
   const [draft, setDraft] = useState<string>();
-  const [rated, setRated] = useState<1 | -1>();
 
   // A moment after opening, so flipping through bubbles costs nothing. Closing the sheet cancels it.
   useEffect(() => {
@@ -45,18 +43,11 @@ export function TextSheet({ text, readings, edited, source, context, onEdit, onM
 
   async function translate(fresh = false) {
     setTranslation('busy');
-    setRated(undefined);
     try {
       setTranslation(await translateLine({ text, context, source, readings }, fresh));
     } catch (e) {
       setTranslation({ error: (e as Error).message });
     }
-  }
-
-  // A mark on the answer goes into the laptop's AI log; "Poor" answers stay out of the training examples.
-  function rate(ref: string, rating: 1 | -1) {
-    setRated(rating);
-    api.rateAnswer(ref, rating).catch(() => setRated(undefined));
   }
 
   function save(value: string | undefined) {
@@ -100,47 +91,7 @@ export function TextSheet({ text, readings, edited, source, context, onEdit, onM
           )}
         </div>
       )}
-      {draft === undefined && translation && translation !== 'busy' && (
-        <div className="translation">
-          {translation === 'copied' ? (
-            <p className="hint">Prompt copied. Paste it into any chat app (ChatGPT, Gemini, Claude) for the translation, or add an AI key in Settings → Cards on the phone.</p>
-          ) : 'error' in translation ? (
-            <p className="hint label-bad">{translation.error}</p>
-          ) : (
-            <>
-              <p>{translation.translation}</p>
-              {translation.notes && <p className="hint">{translation.notes}</p>}
-              {!!translation.words?.length && (
-                <dl className="word-list">
-                  {translation.words.map((w, i) => (
-                    <div key={i}>
-                      <dt className="jp">
-                        {w.word} <span className="muted">{w.reading}</span>
-                      </dt>
-                      <dd>{w.meaning}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-              <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-                {translation.ref && (
-                  <>
-                    <button className={`ghost small${rated === 1 ? ' on' : ''}`} onClick={() => rate(translation.ref!, 1)}>
-                      Good
-                    </button>
-                    <button className={`ghost small${rated === -1 ? ' on' : ''}`} onClick={() => rate(translation.ref!, -1)}>
-                      Poor
-                    </button>
-                  </>
-                )}
-                <button className="ghost small" onClick={() => translate(true)}>
-                  Ask again
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
+      {draft === undefined && translation && translation !== 'busy' && <TranslationResult translation={translation} onAgain={() => translate(true)} />}
       {draft === undefined && (
         <>
           <div className="row" style={{ marginTop: 12, gap: 8 }}>
