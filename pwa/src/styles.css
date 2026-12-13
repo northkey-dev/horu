@@ -178,7 +178,10 @@ b, strong { font-weight: 600; }
 .word-sentence u { text-decoration-color: var(--accent); text-underline-offset: 4px; color: var(--ink); }
 .grade-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .grade-row button { min-height: 46px; }
+.lesson-yours { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--accent-tint); }
+.lesson-yours .jp { font-size: 18px; }
 .check-btn { min-height: 56px; font-size: 17px; }
+.check-ear { margin-top: 8px; min-height: 46px; }
 .check-last { display: flex; align-items: center; gap: 10px; margin-top: 18px; padding-top: 12px; border-top: var(--hair) solid var(--line); }
 .check-last .jp { font-size: 17px; }
 
@@ -324,6 +327,7 @@ label.toggle input:checked::before { transform: translateX(20px); background: va
 
 .segmented { display: flex; border: var(--hair) solid var(--line-strong); border-radius: 8px; padding: 2px; gap: 2px; }
 .segmented button { flex: 1; min-height: 32px; height: 32px; border: 0; border-radius: 6px; color: var(--text-2); font-size: 13.5px; padding: 0 8px; }
+.segmented.paths button { flex: 1 1 auto; padding: 0 6px; font-size: 13px; white-space: nowrap; }
 .segmented button.on { background: var(--ink); color: var(--bg); font-weight: 600; }
 
 .status { display: inline-flex; align-items: center; gap: 7px; font-size: 14.5px; line-height: 20px; color: var(--ink); white-space: nowrap; }

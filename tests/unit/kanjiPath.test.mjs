@@ -95,3 +95,10 @@ test('N5/N4 check: missed words come first, also into a harder level; checked wo
   assert.deepEqual(wordOrder({ kind: 'jlpt', level: 4 }, words, () => false, {}, missed).map((w) => w[0]), ['赤', '空港']);
   assert.deepEqual(toCheck(5, words, (w) => w === '会う').map((w) => w[0]), ['青', '赤']);
 });
+
+import { kanjiOfWords } from '../../shared/kanjiPath.ts';
+
+test('my words path: kanji of the words, the one in most words first', () => {
+  assert.deepEqual(kanjiOfWords(['朝', '毎朝', '毎日', '朝ご飯', 'ああ']), ['朝', '毎', '日', '飯']);
+  assert.deepEqual(pathOrder({ kind: 'words' }, ['日', '朝', '毎'], {}, {}, ['朝', '毎', '飯']), ['朝', '毎']);
+});

@@ -40,6 +40,30 @@ export async function gradeWord(skill: SkillMap, word: string, grade: Grade): Pr
   return next;
 }
 
+let writing: Promise<unknown> = Promise.resolve();
+
+/**
+ * The N5/N4 check's "Know it, not the kanji": you know the word by ear but cannot read it. It starts in box 2 (status
+ * 2, still underlined in texts) and comes up in the word reviews from tomorrow, where you see it written; its kanji
+ * lead the Kanji tab's "My words" path. Writes queue up, so fast taps do not overwrite each other.
+ */
+export function markKnownByEar(word: string): Promise<unknown> {
+  writing = writing.then(async () => {
+    const skill = (await recall<SkillMap>('word-skill'))?.value ?? {};
+    const next = { ...skill, [word]: { box: 2, at: today(), right: 1, wrong: 0 } };
+    await remember('word-skill', next);
+    void api.putWordSkill({ [word]: next[word] }).catch(() => undefined);
+    await setWordStatus(word, 2);
+  });
+  return writing;
+}
+
+/** Words you know by ear or are learning (a word in a box), for the Kanji tab's "My words" path. */
+export async function myWords(): Promise<string[]> {
+  const skill = await loadWordSkill();
+  return Object.keys(skill).filter((w) => skill[w].box > 0);
+}
+
 export type WordMarks = {
   /** Words you already have: a word skill, or a status you set to Known or Ignore yourself */
   skip: Set<string>;

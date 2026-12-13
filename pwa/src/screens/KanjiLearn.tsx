@@ -11,7 +11,8 @@ import { StrokeOrder } from '../components/StrokeOrder.tsx';
 import { WritePad, type WriteResult } from '../components/WritePad.tsx';
 import { SpeakButton } from '../components/SpeakButton.tsx';
 import { gradeGroups, kunShown, levelOf, questionsFor, type Level, type Question } from '../../../shared/kanjiSkill.ts';
-import { nextNew, pathLabel, pathOrder, wordsWith } from '../../../shared/kanjiPath.ts';
+import { kanjiOfWords, nextNew, pathLabel, pathOrder, wordsWith } from '../../../shared/kanjiPath.ts';
+import { myWords } from '../lib/wordSkill.ts';
 import type { KanjiInfo } from '../../../shared/kanji.ts';
 import type { JlptWord, LearnData } from '../../../shared/learnData.ts';
 
@@ -27,14 +28,17 @@ const STEPS: { id: Step; label: string }[] = [
   { id: 'quiz', label: 'Quiz' },
 ];
 
-type Item = { kanji: string; info: KanjiInfo; strokes: string[]; questions: Question[]; words: JlptWord[] };
+type Item = { kanji: string; info: KanjiInfo; strokes: string[]; questions: Question[]; words: JlptWord[]; mine: JlptWord[] };
 type Loaded = { collection: Collection; items: Item[]; path: string };
 
 async function load(more: boolean): Promise<Loaded> {
-  const [dic, collection, data] = await Promise.all([loadKanjidic(), loadCollection(), loadLearnData()]);
+  const [dic, collection, data, words] = await Promise.all([loadKanjidic(), loadCollection(), loadLearnData(), myWords()]);
   const path = kanjiPath();
   const all = gradeGroups(dic).flatMap((g) => g.kanji);
-  const order = pathOrder(path, all, data.kanji, dic, path.kind === 'anime' ? await animeKanji() : []);
+  const order = pathOrder(path, all, data.kanji, dic, path.kind === 'anime' ? await animeKanji() : path.kind === 'words' ? kanjiOfWords(words) : []);
+  // Your own words with the kanji (known by ear or learning), with reading and meaning from the JLPT list.
+  const yours = new Set(words);
+  const listed = (data as LearnData).words.filter((w) => yours.has(w[0]));
   const count = more ? kanjiPerDay() : leftToday('kanji');
   // Wrong options look like real answers: from the same path when it is big enough, else from the school kanji.
   const choices = order.length >= 12 ? order : [...order, ...all.filter((k) => (dic[k].grade ?? 99) <= 4)];
@@ -43,7 +47,10 @@ async function load(more: boolean): Promise<Loaded> {
     if (items.length >= count) break;
     const strokes = await strokesOf(kanji);
     const questions = questionsFor(kanji, dic, choices);
-    if (strokes && questions) items.push({ kanji, info: dic[kanji], strokes, questions, words: wordsWith(kanji, (data as LearnData).words) });
+    if (!strokes || !questions) continue;
+    const mine = wordsWith(kanji, listed, 2);
+    const others = wordsWith(kanji, (data as LearnData).words, 5).filter((w) => !mine.some((m) => m[0] === w[0]));
+    items.push({ kanji, info: dic[kanji], strokes, questions, words: others.slice(0, 3 - Math.min(mine.length, 1)), mine });
   }
   return { collection, items, path: pathLabel(path) };
 }
@@ -186,6 +193,16 @@ function About({ item }: { item: Item }) {
         <span className="muted small">Kun</span>
         <span className="jp">{info.kun.length ? info.kun.slice(0, 4).map(kunShown).join('、') : '–'}</span>
       </div>
+      {item.mine.length > 0 && (
+        <div className="lesson-yours">
+          <span className="muted small">You know</span>
+          {item.mine.map((w) => (
+            <span key={w[0] + w[1]} className="jp">
+              {w[0]} <span className="muted">{w[1]}</span>
+            </span>
+          ))}
+        </div>
+      )}
       {item.words.length > 0 && (
         <div className="group" style={{ marginTop: 12 }}>
           {item.words.map((w) => (

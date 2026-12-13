@@ -13,7 +13,8 @@ import { KanjiQuiz } from '../components/KanjiQuiz.tsx';
 import { StrokeOrder } from '../components/StrokeOrder.tsx';
 import { kanjiOf, type KanjiInfo } from '../../../shared/kanji.ts';
 import { dueKanji, GRADE_LABEL, gradeGroups, kunShown, type Level } from '../../../shared/kanjiSkill.ts';
-import { jlptProgress, nextNew, pathOrder, type KanjiPath } from '../../../shared/kanjiPath.ts';
+import { jlptProgress, kanjiOfWords, nextNew, pathOrder, type KanjiPath } from '../../../shared/kanjiPath.ts';
+import { myWords } from '../lib/wordSkill.ts';
 import type { KanjiLevel } from '../../../shared/learnData.ts';
 
 // The Kanji tab of Learn mode. On top, learning: where new kanji come from (the path), the next ones, a lesson,
@@ -130,23 +131,26 @@ const PATHS: { kind: KanjiPath['kind']; label: string }[] = [
   { kind: 'jlpt', label: 'JLPT' },
   { kind: 'grade', label: 'Grade' },
   { kind: 'anime', label: 'My anime' },
+  { kind: 'words', label: 'My words' },
 ];
 
 /** The learning part of the tab: path, next kanji, lesson, reviews, JLPT progress. */
 function Learn({ data, all }: { data: Loaded; all: string[] }) {
   const [path, setPath] = useState<KanjiPath>(kanjiPath);
   const [anime, setAnime] = useState<string[]>();
+  const [mine, setMine] = useState<string[]>();
 
   useEffect(() => {
     if (path.kind === 'anime' && !anime) void animeKanji().then(setAnime);
-  }, [path, anime]);
+    if (path.kind === 'words' && !mine) void myWords().then((w) => setMine(kanjiOfWords(w)));
+  }, [path, anime, mine]);
 
   function choose(p: KanjiPath) {
     setKanjiPath(p);
     setPath(p);
   }
 
-  const order = pathOrder(path, all, data.levels, data.dic, anime);
+  const order = pathOrder(path, all, data.levels, data.dic, path.kind === 'words' ? mine : anime);
   const next = nextNew(order, data.collection.skill, 8);
   const due = dueKanji(data.collection.skill, today()).length;
   const left = leftToday('kanji');
@@ -160,7 +164,7 @@ function Learn({ data, all }: { data: Loaded; all: string[] }) {
         </button>
       )}
       <h2>New kanji from</h2>
-      <div className="segmented" role="radiogroup" aria-label="Where new kanji come from">
+      <div className="segmented paths" role="radiogroup" aria-label="Where new kanji come from">
         {PATHS.map((p) => (
           <button
             key={p.kind}
@@ -191,10 +195,15 @@ function Learn({ data, all }: { data: Loaded; all: string[] }) {
           ))}
         </div>
       )}
-      {data.levelsError && path.kind !== 'anime' && <p className="hint label-bad">{data.levelsError}</p>}
-      {path.kind === 'anime' && !anime ? (
+      {path.kind === 'words' && (
+        <p className="hint" style={{ marginTop: 10 }}>
+          Kanji of the words you know by ear or are learning, the one in the most words first: the sign for a word you already have.
+        </p>
+      )}
+      {data.levelsError && path.kind !== 'anime' && path.kind !== 'words' && <p className="hint label-bad">{data.levelsError}</p>}
+      {(path.kind === 'anime' && !anime) || (path.kind === 'words' && !mine) ? (
         <p className="muted row small">
-          <span className="spinner" /> Reading your marks…
+          <span className="spinner" /> {path.kind === 'words' ? 'Reading your words…' : 'Reading your marks…'}
         </p>
       ) : next.length ? (
         <>
@@ -214,7 +223,11 @@ function Learn({ data, all }: { data: Loaded; all: string[] }) {
         </>
       ) : (
         <p className="hint" style={{ marginTop: 12 }}>
-          {path.kind === 'anime' ? 'No kanji from your marks without a stamp. Mark more while you watch, or pick another path.' : 'Every kanji here has a stamp. Pick another path.'}
+          {path.kind === 'anime'
+            ? 'No kanji from your marks without a stamp. Mark more while you watch, or pick another path.'
+            : path.kind === 'words'
+              ? 'No kanji without a stamp in your words. Words you know by ear (Words → Check what you know) and words you learn bring theirs here.'
+              : 'Every kanji here has a stamp. Pick another path.'}
         </p>
       )}
 

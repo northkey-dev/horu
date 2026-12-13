@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { loadLearnData } from '../lib/learnData.ts';
 import { loadCollection, today } from '../lib/kanjiSkill.ts';
-import { animeWords, gradeWord, loadWordSkill, markedSentences, wordMarks, type WordMarks } from '../lib/wordSkill.ts';
+import { animeWords, gradeWord, loadWordSkill, markKnownByEar, markedSentences, wordMarks, type WordMarks } from '../lib/wordSkill.ts';
 import { setWordStatus } from '../lib/words.ts';
-import { addLearned, leftToday, setWordPath, wordPath, wordsPerDay } from '../lib/learnPrefs.ts';
+import { addLearned, leftToday, setKanjiPath, setWordPath, wordPath, wordsPerDay } from '../lib/learnPrefs.ts';
+import { kanjiOf } from '../../../shared/kanji.ts';
 import { lookupForm } from '../lib/japanese.ts';
 import { navigate } from '../lib/hooks.ts';
 import { Nav } from '../components/Nav.tsx';
@@ -116,7 +117,7 @@ function Home() {
                 ))}
               </div>
               <p className="hint">
-                Horu counts N5 and N4 as known until you check them. Tap through: what you know becomes Known, what you do not is learned first
+                Horu counts N5 and N4 as known until you check them. Tap through: what you know becomes Known, what you do not is learned first, and a word you know only by ear brings its kanji to Kanji → My words
                 {missedCount ? ` (${missedCount} so far)` : ''}.
               </p>
             </>
@@ -400,17 +401,33 @@ function Session({ review, more }: { review: boolean; more: boolean }) {
 
 const CHUNK = 50;
 
+type Answer = 'known' | 'ear' | 'unknown';
+
+/** Saves one answer of the check: Known, known by ear (box 2, see markKnownByEar) or New, all as if set by hand. */
+const save = (word: string, a: Answer) => (a === 'ear' ? markKnownByEar(word) : setWordStatus(word, a === 'known' ? 4 : 0));
+
 /**
- * The N5/N4 check: a word at a time, *Know it* or *Don't know*, as fast as you can tap. Know it sets the word to
- * Known, Don't know to New, both by hand, so they override the JLPT baseline of the known-words estimate. The word
- * before stays on screen with its reading and meaning, to catch a wrong tap (*Undo* asks it again).
+ * The N5/N4 check: a word at a time, *Know it*, *Don't know* or, for a word with kanji, *Know it, not the kanji*, as
+ * fast as you can tap. The answers override the JLPT baseline of the known-words estimate. The word before stays on
+ * screen with its reading and meaning; it is saved only when the next answer comes (or the round ends), so *Undo*
+ * leaves nothing behind.
  */
 function Check({ level }: { level: 5 | 4 }) {
   const [queue, setQueue] = useState<JlptWord[]>();
   const [error, setError] = useState<string>();
-  const [answered, setAnswered] = useState<{ word: JlptWord; known: boolean }[]>([]);
+  const [answered, setAnswered] = useState<{ word: JlptWord; answer: Answer }[]>([]);
   const [left, setLeft] = useState(0);
   const [round, setRound] = useState(0);
+  const pending = useRef<{ word: JlptWord; answer: Answer }>();
+
+  // The last answer is saved when the screen goes, whichever way.
+  useEffect(
+    () => () => {
+      if (pending.current) void save(pending.current.word[0], pending.current.answer);
+      pending.current = undefined;
+    },
+    [],
+  );
 
   useEffect(() => {
     setQueue(undefined);
@@ -445,15 +462,22 @@ function Check({ level }: { level: 5 | 4 }) {
       </div>
     );
 
-  function answer(known: boolean) {
+  function answer(a: Answer) {
     const word = queue![0];
-    void setWordStatus(word[0], known ? 4 : 0);
-    setAnswered((a) => [...a, { word, known }]);
+    if (pending.current) void save(pending.current.word[0], pending.current.answer);
+    pending.current = { word, answer: a };
+    // The round is over: nothing left to undo, save the last one too.
+    if (queue!.length === 1) {
+      void save(word[0], a);
+      pending.current = undefined;
+    }
+    setAnswered((list) => [...list, { word, answer: a }]);
     setQueue(queue!.slice(1));
   }
 
   function undo() {
     const last = answered[answered.length - 1];
+    pending.current = undefined;
     setAnswered((a) => a.slice(0, -1));
     setQueue([last.word, ...queue!]);
   }
@@ -461,28 +485,50 @@ function Check({ level }: { level: 5 | 4 }) {
   const last = answered[answered.length - 1];
   const word = queue[0];
   if (!word) {
-    const missed = answered.filter((a) => !a.known).length;
+    const count = (a: Answer) => answered.filter((x) => x.answer === a).length;
+    const missed = count('unknown');
+    const ear = count('ear');
     const rest = left - answered.length;
+    const list = (a: Answer) =>
+      answered
+        .filter((x) => x.answer === a)
+        .map((x) => x.word[0])
+        .join('、');
     return (
       <div>
         <Nav back="Words" to="words" />
         <div className="quiz-done">
-          <p className="serif" style={{ fontSize: 28, margin: '24px 0 4px' }}>
-            {answered.length - missed} known · {missed} to learn
+          <p className="serif" style={{ fontSize: 26, margin: '24px 0 4px' }}>
+            {count('known')} known{ear ? ` · ${ear} by ear` : ''} · {missed} to learn
           </p>
           <p className="muted small">{rest > 0 ? `${rest} N${level} words left to check, whenever you like.` : `All of N${level} is checked.`}</p>
           {missed > 0 && (
             <p className="jp hint" style={{ marginTop: 12 }}>
-              {answered
-                .filter((a) => !a.known)
-                .map((a) => a.word[0])
-                .join('、')}
+              <span className="muted small">To learn: </span>
+              {list('unknown')}
             </p>
           )}
-          <div className="row" style={{ gap: 8, marginTop: 20 }}>
+          {ear > 0 && (
+            <p className="jp hint" style={{ marginTop: 8 }}>
+              <span className="muted small">By ear, in the reviews from tomorrow: </span>
+              {list('ear')}
+            </p>
+          )}
+          <div className="row" style={{ gap: 8, marginTop: 20, flexWrap: 'wrap' }}>
             {rest > 0 && (
               <button className="grow" onClick={() => setRound((r) => r + 1)}>
                 Next {Math.min(CHUNK, rest)}
+              </button>
+            )}
+            {ear > 0 && (
+              <button
+                className="grow"
+                onClick={() => {
+                  setKanjiPath({ kind: 'words' });
+                  navigate('kanji');
+                }}
+              >
+                Their kanji
               </button>
             )}
             {missed > 0 ? (
@@ -506,6 +552,7 @@ function Check({ level }: { level: 5 | 4 }) {
     );
   }
 
+  const label = (a: Answer) => (a === 'known' ? 'Known' : a === 'ear' ? 'by ear' : 'to learn');
   return (
     <div>
       {nav}
@@ -514,13 +561,18 @@ function Check({ level }: { level: 5 | 4 }) {
         <p className="hint">Do you know what it means and how it is read?</p>
       </div>
       <div className="row" style={{ gap: 8 }}>
-        <button className="grow check-btn" onClick={() => answer(false)}>
+        <button className="grow check-btn" onClick={() => answer('unknown')}>
           Don't know
         </button>
-        <button className="primary grow check-btn" onClick={() => answer(true)}>
+        <button className="primary grow check-btn" onClick={() => answer('known')}>
           Know it
         </button>
       </div>
+      {kanjiOf(word[0]).length > 0 && (
+        <button className="block check-ear" onClick={() => answer('ear')}>
+          Know it, not the kanji
+        </button>
+      )}
       {last && (
         <div className="check-last">
           <span className="jp">
@@ -528,7 +580,7 @@ function Check({ level }: { level: 5 | 4 }) {
             {last.word[1] !== last.word[0] ? ` ${last.word[1]}` : ''}
           </span>
           <span className="grow muted small">
-            {last.word[2].split(/[;,]/).slice(0, 2).join(', ')} · {last.known ? 'Known' : 'to learn'}
+            {last.word[2].split(/[;,]/).slice(0, 2).join(', ')} · {label(last.answer)}
           </span>
           <button className="small" onClick={undo}>
             Undo
