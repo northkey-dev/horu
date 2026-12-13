@@ -5,6 +5,7 @@ import { animeWords, gradeWord, loadWordSkill, markKnownByEar, markedSentences, 
 import { setWordStatus } from '../lib/words.ts';
 import { addLearned, leftToday, setKanjiPath, setWordPath, wordPath, wordsPerDay } from '../lib/learnPrefs.ts';
 import { kanjiOf } from '../../../shared/kanji.ts';
+import { alignReading } from '../../../shared/furigana.ts';
 import { lookupForm } from '../lib/japanese.ts';
 import { navigate } from '../lib/hooks.ts';
 import { Nav } from '../components/Nav.tsx';
@@ -418,6 +419,7 @@ function Check({ level }: { level: 5 | 4 }) {
   const [answered, setAnswered] = useState<{ word: JlptWord; answer: Answer }[]>([]);
   const [left, setLeft] = useState(0);
   const [round, setRound] = useState(0);
+  const [ruby, setRuby] = useState(false);
   const pending = useRef<{ word: JlptWord; answer: Answer }>();
 
   // The last answer is saved when the screen goes, whichever way.
@@ -473,6 +475,7 @@ function Check({ level }: { level: 5 | 4 }) {
     }
     setAnswered((list) => [...list, { word, answer: a }]);
     setQueue(queue!.slice(1));
+    setRuby(false);
   }
 
   function undo() {
@@ -480,6 +483,7 @@ function Check({ level }: { level: 5 | 4 }) {
     pending.current = undefined;
     setAnswered((a) => a.slice(0, -1));
     setQueue([last.word, ...queue!]);
+    setRuby(false);
   }
 
   const last = answered[answered.length - 1];
@@ -557,8 +561,30 @@ function Check({ level }: { level: 5 | 4 }) {
     <div>
       {nav}
       <div className="word-card">
-        <div className="jp word-big">{word[0]}</div>
-        <p className="hint">Do you know what it means and how it is read?</p>
+        {kanjiOf(word[0]).length > 0 ? (
+          // Tap the word for its furigana (the furigana take their room from the start, so nothing jumps).
+          <button className={`jp word-big check-word${ruby ? ' shown' : ''}`} aria-label={ruby ? word[1] : 'Show the reading'} onClick={() => setRuby((r) => !r)}>
+            {alignReading(word[0], word[1]).map((part, i) =>
+              part.ruby ? (
+                <ruby key={i}>
+                  {part.text}
+                  <rt>{part.ruby}</rt>
+                </ruby>
+              ) : (
+                <span key={i}>{part.text}</span>
+              ),
+            )}
+          </button>
+        ) : (
+          <div className="jp word-big">{word[0]}</div>
+        )}
+        <p className="hint">
+          {!kanjiOf(word[0]).length
+            ? 'Do you know what it means?'
+            : ruby
+              ? 'Needed the reading? Then it is “Know it, not the kanji”.'
+              : 'Do you know what it means and how it is read? Tap the word for its reading.'}
+        </p>
       </div>
       <div className="row" style={{ gap: 8 }}>
         <button className="grow check-btn" onClick={() => answer('unknown')}>

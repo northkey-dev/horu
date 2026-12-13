@@ -2,6 +2,10 @@
 
 Release numbers follow `package.json`. The app, the laptop service and the Chrome extension share one number.
 
+## 1.8.2 (2026-12-13)
+
+N5/N4 check: **tap the word for its furigana** (on each kanji, okurigana left bare: 踏(ふ)む); tap again to hide them. The next word starts without. Needed the reading? Then the honest answer is *Know it, not the kanji*.
+
 ## 1.8.1 (2026-12-13)
 
 **N5/N4 check: *Know it, not the kanji*.** For words you know from listening but cannot read: the word gets status 2 (still underlined in texts) and comes up in the word reviews from tomorrow, written. Its kanji lead a new path in the Kanji tab, **My words** (the kanji of words you know by ear or are learning, the one in the most words first), and a kanji lesson now shows the words of yours that use it (*You know 朝 あさ*). *Undo* in the check leaves nothing behind (an answer is saved when the next one comes). The five kanji paths fit on small phones.
