@@ -2,6 +2,10 @@
 
 Release numbers follow `package.json`. The app, the laptop service and the Chrome extension share one number.
 
+## 1.8.7 (2026-12-14)
+
+- Back to the scrolling of 1.8.5: the change in 1.8.6 put the tab bar too high on the iPhone and over the manga reader and the sheets.
+
 ## 1.8.6 (2026-12-14)
 
 - The tab bar no longer gets stuck in the middle of the screen while you scroll fast on the iPhone (it then floated over the content). The page now scrolls in a box of its own, the bar outside it.
