@@ -2,6 +2,10 @@
 
 Release numbers follow `package.json`. The app, the laptop service and the Chrome extension share one number.
 
+## 1.8.3 (2026-12-14)
+
+- Japanese text uses a Gothic font (Hiragino Sans on iPhone) instead of Mincho: the thin horizontal strokes made kanji hard to read. Mincho stays only on the red seals.
+
 ## 1.8.2 (2026-12-13)
 
 N5/N4 check: **tap the word for its furigana** (on each kanji, okurigana left bare: 踏(ふ)む); tap again to hide them. The next word starts without. Needed the reading? Then the honest answer is *Know it, not the kanji*.

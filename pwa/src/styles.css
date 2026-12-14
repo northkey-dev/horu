@@ -28,7 +28,10 @@
   --tabbar: 52px;
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   --serif: ui-serif, 'New York', 'Iowan Old Style', 'Palatino Linotype', Georgia, 'Times New Roman', serif;
-  --font-jp: 'Hiragino Mincho ProN', 'Hiragino Mincho Pro', 'Yu Mincho', 'YuMincho', 'Noto Serif JP', 'MS PMincho', serif;
+  /* Gothic for everything you read: Mincho's hairline strokes made kanji hard to make out */
+  --font-jp: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'YuGothic', 'Noto Sans JP', 'Noto Sans CJK JP', 'Meiryo', sans-serif;
+  /* Mincho stays only on the red seals, where it is a mark, not text */
+  --font-jp-brush: 'Hiragino Mincho ProN', 'Hiragino Mincho Pro', 'Yu Mincho', 'YuMincho', 'Noto Serif JP', 'MS PMincho', serif;
   color-scheme: dark;
 }
 
@@ -205,7 +208,7 @@ b, strong { font-weight: 600; }
 .mode-option .seal { flex: none; transform: none; }
 .mode-option:not(.on) .seal { background: var(--fill); color: var(--ink); }
 .mode-option svg { color: var(--accent); flex: none; }
-.seal { width: 30px; height: 30px; border-radius: 5px; background: var(--accent); color: var(--on-accent); font: 600 18px/30px var(--font-jp); text-align: center; transform: rotate(-3deg); user-select: none; }
+.seal { width: 30px; height: 30px; border-radius: 5px; background: var(--accent); color: var(--on-accent); font: 600 18px/30px var(--font-jp-brush); text-align: center; transform: rotate(-3deg); user-select: none; }
 
 /* ==================================================================== lists: open rows between hairlines */
 
@@ -813,7 +816,7 @@ button.ghost.on { color: var(--accent); font-weight: 600; }
 
 /* ==================================================================== chapter finished */
 .chapter-done { position: absolute; inset: 0; z-index: 5; background: #151311; color: #eee7da; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 28px calc(env(safe-area-inset-bottom) + 28px); text-align: center; animation: cd-in 420ms ease-out both; }
-.cd-seal { font: 600 22px/1 var(--font-jp); background: var(--accent); color: var(--on-accent); padding: 9px 12px; border-radius: 6px; transform: rotate(-3deg); margin-bottom: 18px; }
+.cd-seal { font: 600 22px/1 var(--font-jp-brush); background: var(--accent); color: var(--on-accent); padding: 9px 12px; border-radius: 6px; transform: rotate(-3deg); margin-bottom: 18px; }
 .cd-title { max-width: 100%; color: #a39a8b; font-size: 15px; }
 .cd-number { font: 600 96px/1 var(--serif); letter-spacing: -0.02em; margin: 26px 0 4px; }
 .cd-number span { font-size: 40px; margin-left: 2px; color: #a39a8b; }
