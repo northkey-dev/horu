@@ -128,6 +128,9 @@ export function App() {
 
   return (
     <>
+      {/* The page scrolls in this box, not the document: iOS sometimes leaves a fixed bar behind while the document
+          scrolls fast (the tab bar then floats over the content); a bar outside the scrolling box cannot move. */}
+      <div className="scroller">
       <main className="app">
         {offline && paired && page !== 'manga' && page !== 'texts' && page !== 'camera' && !OFFLINE_FINE.has(page) && !(page === 'watch' && currentSession()) && (
           <div className="banner error" style={{ marginTop: 8 }}>
@@ -156,6 +159,7 @@ export function App() {
         {page === 'progress' && <Insights />}
         {page === 'settings' && <Settings status={status} />}
       </main>
+      </div>
       {welcome && <Welcome onClose={() => setWelcome(false)} />}
       {toast && <div className="toast top">{toast}</div>}
       <nav className="tabbar">

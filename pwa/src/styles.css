@@ -71,7 +71,10 @@ body {
   background: var(--bg); color: var(--ink);
   font: 16px/1.4 var(--font); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
   overscroll-behavior-y: none;
+  overflow: hidden;
 }
+/* The scrolling box of the page (App.tsx): the document itself never scrolls, so the fixed tab bar stays put. */
+.scroller { position: fixed; inset: 0; overflow: hidden auto; overscroll-behavior-y: none; }
 ::selection { background: var(--accent-tint); }
 .jp { font-family: var(--font-jp); }
 img { max-width: 100%; }

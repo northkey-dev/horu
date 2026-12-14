@@ -2,6 +2,10 @@
 
 Release numbers follow `package.json`. The app, the laptop service and the Chrome extension share one number.
 
+## 1.8.6 (2026-12-14)
+
+- The tab bar no longer gets stuck in the middle of the screen while you scroll fast on the iPhone (it then floated over the content). The page now scrolls in a box of its own, the bar outside it.
+
 ## 1.8.5 (2026-12-14)
 
 - A read chapter that was deleted (by you, or after the days set in Settings) is no longer downloaded again: Horu also goes by what the source marks as read.
