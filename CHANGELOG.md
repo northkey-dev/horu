@@ -2,6 +2,10 @@
 
 Release numbers follow `package.json`. The app, the laptop service and the Chrome extension share one number.
 
+## 1.8.5 (2026-12-14)
+
+- A read chapter that was deleted (by you, or after the days set in Settings) is no longer downloaded again: Horu also goes by what the source marks as read.
+
 ## 1.8.4 (2026-12-14)
 
 - **New-chapter notifications** for manga you are caught up on: read the newest chapter, and Horu sends a notification as soon as the next one is ready to read (tap it to open the chapter). A manga you are still catching up on (chapter 50 of 180) stays quiet when chapter 181 comes out. Caught-up manga are checked every hour instead of every six; no notifications at night, they wait for the morning. *Settings → Laptop → Reminder → New chapters of manga I am caught up on* (on by default).

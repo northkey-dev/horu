@@ -397,7 +397,9 @@ export async function syncWindows(): Promise<void> {
         const windowKeys = new Set<string>();
         // Once the current chapter is read to its end, the window moves on, so with "1" the next chapter is
         // prepared when you finish this one, not before.
-        const finished = Boolean(manga.chapterKey && lib.getChapter(manga.chapterKey)?.readAt);
+        // Read in the source counts too: a read chapter's entry goes after the days set in Settings (or when you
+        // delete it), and the window must not take your place for unread then and download it again.
+        const finished = Boolean(manga.chapterKey && lib.getChapter(manga.chapterKey)?.readAt) || Boolean(place?.isRead);
         const start = finished ? current + 1 : current;
         // Chapters passed over before your place are prepared too, the earliest first.
         const missed = passedOver(chapters, sorted, current, (c) => Boolean(lib.getChapter(`c${c.id}`)?.readAt)).slice(0, ahead);
