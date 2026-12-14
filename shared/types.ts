@@ -147,6 +147,8 @@ export type Settings = {
   reminderTime: string;
   /** Push when a sequel of an anime you watched or marked as seen is announced, gets a date or starts airing */
   seasonAlerts: boolean;
+  /** Push when a manga you have read up to its newest chapter gets a new one (not for manga you are catching up on) */
+  chapterAlerts: boolean;
   /** Extra folder (e.g. in OneDrive) that gets a copy of the daily backup; empty = only data/backups */
   backupFolder: string;
   /** Word preview on the Watch screen / on a manga page */

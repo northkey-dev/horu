@@ -60,6 +60,7 @@ const DEFAULT_SETTINGS: Settings = {
   reminderEnabled: false,
   reminderTime: '19:00',
   seasonAlerts: true,
+  chapterAlerts: true,
   backupFolder: '',
   prepBeforeWatch: true,
   prepBeforeRead: true,

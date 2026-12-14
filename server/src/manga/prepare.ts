@@ -9,10 +9,12 @@ import { looksChinese, looksJapanese } from '../../../shared/lang.ts';
 import { clampFrame, keepFramed } from '../../../shared/frames.ts';
 import { friendlyMangaError } from '../../../shared/mangaErrors.ts';
 import { keptFor, passedOver, pickChapters } from '../../../shared/sourceChapters.ts';
+import { chapterNews } from '../../../shared/chapterWatch.ts';
 import { log } from '../log.ts';
 import { PyWorker } from '../pyworker.ts';
 import * as lib from './library.ts';
 import * as suwa from './suwayomi.ts';
+import { sendChapterAlerts } from './alerts.ts';
 
 // Background preparation of manga chapters: download pages through Suwayomi,
 // run OCR on every page and store the result for the phone. Also keeps the
@@ -92,6 +94,7 @@ async function drain(lane: Lane): Promise<void> {
       lane.running = key;
       try {
         await prepare(chapter);
+        if (lib.getManga(chapter.mangaKey)?.chapterAlert) void sendChapterAlerts().catch((err) => log.warn('Chapter alerts:', (err as Error).message));
       } catch (err) {
         if (err instanceof Stopped) stopped(key, stops.get(key)!);
         else {
@@ -340,6 +343,7 @@ export function sortChapters<T extends { chapterNumber: number; sourceOrder: num
 export const readingOrder = (chapters: suwa.Chapter[]): suwa.Chapter[] => sortChapters(pickChapters(chapters).chapters);
 
 const REFRESH_MS = 6 * 3600_000;
+const CAUGHT_UP_REFRESH_MS = 3600_000;
 
 /** Fills the next-N window of every manga being read and removes old read chapters. */
 export async function syncWindows(): Promise<void> {
@@ -350,10 +354,19 @@ export async function syncWindows(): Promise<void> {
     if (manga.status !== 'reading' || manga.notJapanese) continue;
     try {
       if (manga.key.startsWith('s')) {
-        const refresh = !manga.chaptersRefreshedAt || Date.now() - Date.parse(manga.chaptersRefreshedAt) > REFRESH_MS;
+        // Caught up: asked every hour, so a new chapter is announced soon after it comes out.
+        const refresh = !manga.chaptersRefreshedAt || Date.now() - Date.parse(manga.chaptersRefreshedAt) > (manga.caughtUp ? CAUGHT_UP_REFRESH_MS : REFRESH_MS);
         const { chapters } = await suwa.mangaWithChapters(Number(manga.key.slice(1)), refresh);
         if (refresh) lib.updateManga(manga.key, { chaptersRefreshedAt: new Date().toISOString() });
         const sorted = readingOrder(chapters);
+        // New-chapter alerts: only when you had read the newest chapter before the new one came.
+        const news = chapterNews(chapters, sorted, manga.newestChapter, (c) => Boolean(lib.getChapter(`c${c.id}`)?.readAt));
+        if (news.newest !== undefined && (news.newest !== manga.newestChapter || news.caughtUp !== Boolean(manga.caughtUp))) {
+          const fresh = news.fresh.map((c) => `c${c.id}`);
+          const alert = fresh.length ? { keys: [...new Set([...(manga.chapterAlert?.keys ?? []), ...fresh])], since: manga.chapterAlert?.since ?? new Date().toISOString() } : manga.chapterAlert;
+          if (fresh.length) log.info(`New chapter: ${manga.title} / ${news.fresh.map((c) => c.name).join(', ')}`);
+          lib.updateManga(manga.key, { newestChapter: news.newest, caughtUp: news.caughtUp, chapterAlert: alert });
+        }
         // Your place may be in a chapter now left out as a duplicate: the kept one with its number takes over.
         const placeId = manga.chapterKey?.startsWith('c') ? Number(manga.chapterKey.slice(1)) : undefined;
         const place = placeId !== undefined ? keptFor(chapters, sorted, placeId) : undefined;
@@ -423,6 +436,7 @@ export async function syncWindows(): Promise<void> {
       log.warn(`Window sync failed for ${manga.title}`, err);
     }
   }
+  await sendChapterAlerts().catch((err) => log.warn('Chapter alerts:', (err as Error).message));
 }
 
 let syncTimer: NodeJS.Timeout | undefined;

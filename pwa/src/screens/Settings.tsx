@@ -22,7 +22,7 @@ import type { Settings as S, Status } from '../../../shared/types.ts';
 
 const MPV_PIPE = String.raw`\\.\pipe\mpvsocket`;
 
-type Toggle = 'jlptBaseline' | 'autoMatchWhisper' | 'kanjiCards' | 'animeScreenshot' | 'voiceCards' | 'voiceOnline' | 'reminderEnabled' | 'seasonAlerts' | 'prepBeforeWatch' | 'prepBeforeRead' | 'showAdultSources';
+type Toggle = 'jlptBaseline' | 'autoMatchWhisper' | 'kanjiCards' | 'animeScreenshot' | 'voiceCards' | 'voiceOnline' | 'reminderEnabled' | 'seasonAlerts' | 'chapterAlerts' | 'prepBeforeWatch' | 'prepBeforeRead' | 'showAdultSources';
 
 const TABS = [
   ['phone', 'Phone'],
@@ -308,6 +308,7 @@ export function Settings({ status }: { status?: Status }) {
             <div className="group">
               {toggle('reminderEnabled', 'Remind me when the goal is open', 'One notification a day, only if you have not reached your goal. The laptop has to be on.')}
               {toggle('seasonAlerts', 'New seasons of anime I watched', 'A notification when a sequel of an anime you watched or marked as seen is announced, gets a date or starts airing.')}
+              {toggle('chapterAlerts', 'New chapters of manga I am caught up on', 'A notification when a manga you have read up to its newest chapter gets a new one, as soon as it is ready to read. Quiet for manga you are still catching up on.')}
               <label className="field">
                 <span>Time</span>
                 <input type="time" value={s.reminderTime} onChange={(e) => update({ reminderTime: e.target.value || '19:00' })} />

@@ -34,6 +34,12 @@ export type ActiveManga = {
   anilistId?: number;
   /** The other edition, set by hand: its key, or '' for none */
   pairWith?: string;
+  /** Newest chapter number the source had at the last sync (new-chapter alerts, shared/chapterWatch.ts) */
+  newestChapter?: number;
+  /** You have read the newest chapter: the source is asked for new ones more often */
+  caughtUp?: boolean;
+  /** New chapters to announce once the first is prepared (alerts.ts) */
+  chapterAlert?: { keys: string[]; since: string };
 };
 
 /** paused: stopped by the user, pages so far kept; cancelled: stopped or deleted by the user, pages gone (not prepared again by itself) */
