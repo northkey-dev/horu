@@ -2,6 +2,10 @@
 
 Release numbers follow `package.json`. The app, the laptop service and the Chrome extension share one number.
 
+## 1.8.8 (2026-12-14)
+
+- The manga list no longer counts deleted or paused chapters as *preparing*.
+
 ## 1.8.7 (2026-12-14)
 
 - Back to the scrolling of 1.8.5: the change in 1.8.6 put the tab bar too high on the iPhone and over the manga reader and the sheets.

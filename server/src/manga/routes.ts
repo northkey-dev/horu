@@ -75,7 +75,8 @@ function libraryView() {
     return {
       ...m,
       ready: chapters.filter((c) => c.status === 'ready').length,
-      preparing: chapters.filter((c) => c.status !== 'ready' && c.status !== 'error').length,
+      // Only chapters still in the works: deleted (cancelled) and paused ones are not being prepared.
+      preparing: chapters.filter((c) => c.status === 'queued' || c.status === 'downloading' || c.status === 'ocr').length,
       failed: chapters.filter((c) => c.status === 'error').length,
       /** The other edition (Japanese ↔ English) */
       pair: pairOf(m)?.key,
