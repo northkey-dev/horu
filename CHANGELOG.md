@@ -2,6 +2,10 @@
 
 Release numbers follow `package.json`. The app, the laptop service and the Chrome extension share one number.
 
+## 1.8.9 (2026-12-14)
+
+- Container: the voice module (`MODULES=...,tts`) builds again. It needs a C++ compiler for one Japanese package, which is now installed for that step and removed after. Without the module the Listen buttons on a Horu server stayed silent.
+
 ## 1.8.8 (2026-12-14)
 
 - The manga list no longer counts deleted or paused chapters as *preparing*.

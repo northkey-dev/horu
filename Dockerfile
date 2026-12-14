@@ -3,7 +3,7 @@
 #   docker build -t horu --build-arg MODULES=manga,whisper .
 #
 # MODULES (comma separated, default "manga"): manga = Suwayomi + mokuro/manga-ocr + the photo detector,
-# whisper = faster-whisper. An empty list builds the service only.
+# whisper = faster-whisper, tts = the voices for the Listen buttons (Edge online, Kokoro on the device). An empty list builds the service only.
 
 ARG NODE_IMAGE=node:24-trixie-slim
 
@@ -54,6 +54,8 @@ ENV XDG_CACHE_HOME=/opt/cache \
     HOME=/tmp/horu-home
 
 # Python side (text recognition for manga and photos, Whisper). PyTorch comes as the CPU build.
+# Voices (tts): mojimoji, needed by misaki[ja], has no wheel for this Python, so a C++ compiler comes in for that
+# install only and goes again.
 RUN set -eux; \
     mkdir -p /opt/cache "$HOME"; \
     case ",$MODULES," in *,manga,*|*,whisper,*) python3 -m venv tools/.venv;; esac; \
@@ -70,7 +72,9 @@ RUN set -eux; \
     case ",$MODULES," in *,whisper,*) tools/.venv/bin/pip install --no-cache-dir 'faster-whisper==1.2.1';; esac; \
     case ",$MODULES," in *,tts,*) \
       [ -d tools/.venv ] || python3 -m venv tools/.venv; \
+      apt-get update; apt-get install -y --no-install-recommends g++ python3-dev; \
       tools/.venv/bin/pip install --no-cache-dir 'kokoro-onnx==0.6.1' 'misaki[ja]==0.7.4' 'soundfile==0.14.0' 'edge-tts==7.3.1'; \
+      apt-get purge -y --auto-remove g++ python3-dev; rm -rf /var/lib/apt/lists/*; \
       mkdir -p tools/tts; \
       curl -fL https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx -o tools/tts/kokoro-v1.0.int8.onnx; \
       curl -fL https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin -o tools/tts/voices-v1.0.bin; \
