@@ -229,6 +229,12 @@ export const mangaApi = {
     await saveBlockOffline(key, page, block, fixed);
     return fixed;
   },
+  /** Adds a speech bubble the text recognition missed, read in a frame (page pixels); it goes after the others. */
+  addFrame: async (key: string, page: number, box: PageBlock['box']) => {
+    const added = await send<{ block: PageBlock; index: number }>('POST', `/api/manga/chapters/${key}/pages/${page}/blocks`, { box });
+    await saveBlockOffline(key, page, added.index, added.block);
+    return added;
+  },
   rereadManga: (key: string) => send<PreparedChapter[]>('POST', `/api/manga/library/${key}/reread`),
   pauseDownloads: (mangaKey: string, pause: boolean) => send<PreparedChapter[]>('POST', `/api/manga/library/${mangaKey}/downloads`, { pause }),
   serverSearch: (q: string) => get<{ id: string; name: string; books?: number }[]>(`/api/manga/server/search?q=${encodeURIComponent(q)}`),
@@ -319,7 +325,8 @@ async function saveBlockOffline(key: string, page: number, block: number, fixed:
   const cache = await caches.open(CACHE);
   const url = `/offline/chapter/${key}.json`;
   const data = (await (await cache.match(url))?.json()) as ChapterData | undefined;
-  if (!data?.pages[page]?.blocks[block]) return;
+  // A new bubble comes right after the last one.
+  if (!data?.pages[page] || block > data.pages[page].blocks.length) return;
   data.pages[page].blocks[block] = fixed;
   await cache.put(url, new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } }));
 }

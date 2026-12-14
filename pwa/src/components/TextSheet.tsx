@@ -27,10 +27,12 @@ type Props = {
   onMine: (targetHint?: string) => void;
   /** Change the frame around the text so it is read again; left out where there is none */
   onReframe?: () => void;
+  /** Frame text the recognition missed (e.g. a line it joined to this bubble) as a bubble of its own */
+  onAddFrame?: () => void;
   onClose: () => void;
 };
 
-export function TextSheet({ text, readings, edited, source, context, onEdit, onMine, onReframe, onClose }: Props) {
+export function TextSheet({ text, readings, edited, source, context, onEdit, onMine, onReframe, onAddFrame, onClose }: Props) {
   const [translation, setTranslation] = useState<TranslationState>();
   const [draft, setDraft] = useState<string>();
 
@@ -82,6 +84,11 @@ export function TextSheet({ text, readings, edited, source, context, onEdit, onM
           {onReframe && (
             <button className="ghost small" onClick={onReframe}>
               Adjust the frame
+            </button>
+          )}
+          {onAddFrame && (
+            <button className="ghost small" onClick={onAddFrame}>
+              Add a frame
             </button>
           )}
           {edited && (

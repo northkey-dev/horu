@@ -281,7 +281,12 @@ export function mangaRouter(): express.Router {
   );
   r.post(
     '/chapters/:key/pages/:page/blocks/:block/frame',
-    h((req) => readFrame(param(req, 'key'), Number(param(req, 'page')), Number(param(req, 'block')), (req.body as { box?: unknown }).box)),
+    h(async (req) => (await readFrame(param(req, 'key'), Number(param(req, 'page')), Number(param(req, 'block')), (req.body as { box?: unknown }).box)).block),
+  );
+  /** A new speech bubble in a frame set by hand (text the recognition missed): returns it and its place on the page */
+  r.post(
+    '/chapters/:key/pages/:page/blocks',
+    h((req) => readFrame(param(req, 'key'), Number(param(req, 'page')), 'new', (req.body as { box?: unknown }).box)),
   );
   r.post(
     '/library/:key/reread',

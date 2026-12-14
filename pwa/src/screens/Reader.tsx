@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { navigate } from '../lib/hooks.ts';
 import { describeError, enShift, fetchPage, fileUrl, loadChapter, mangaApi, mangaLangByKey, mineLine, offlineChaptersOf, reportProgress, savedPage, setEnShift, type ChapterData } from '../lib/manga.ts';
-import { dragFrame, type Box, type Grip } from '../../../shared/frames.ts';
+import { MIN_FRAME, dragFrame, type Box, type Grip } from '../../../shared/frames.ts';
 import { looksChinese } from '../../../shared/lang.ts';
 import { TokenText, isWord } from '../components/TokenText.tsx';
 import { tokenize } from '../lib/japanese.ts';
@@ -141,6 +141,8 @@ export function Reader({ chapterKey }: { chapterKey: string }) {
   // The frame being adjusted (page pixels), the laptop reading it, and the drag going on
   const [frame, setFrame] = useState<Box>();
   const [readingFrame, setReadingFrame] = useState(false);
+  /** The frame is for a new bubble, not one that is there */
+  const [newFrame, setNewFrame] = useState(false);
   const frameRef = useRef(frame);
   frameRef.current = frame;
   const grab = useRef<{ id: number; grip: Grip; x: number; y: number; box: Box }>(undefined);
@@ -166,6 +168,7 @@ export function Reader({ chapterKey }: { chapterKey: string }) {
     setError(undefined);
     setBlock(undefined);
     setFrame(undefined);
+    setNewFrame(false);
     setDone(undefined);
     loadChapter(chapterKey).then(
       (d) => {
@@ -628,6 +631,20 @@ export function Reader({ chapterKey }: { chapterKey: string }) {
     frameRead.current++;
     setReadingFrame(false);
     setFrame(undefined);
+    setNewFrame(false);
+  }
+
+  /** A frame for a new bubble, next to the bubble `i`: below it for a line written across, left of it for a column. */
+  function startNewFrame(i: number) {
+    if (!current) return;
+    const [x1, y1, x2, y2] = current.blocks[i].box;
+    const w = x2 - x1;
+    const h = y2 - y1;
+    const box: Box = current.blocks[i].vertical
+      ? [Math.max(0, x1 - w), y1, Math.max(MIN_FRAME, x1), y2]
+      : [x1, Math.min(current.h - MIN_FRAME, y2), x2, Math.min(current.h, y2 + h)];
+    setNewFrame(true);
+    setFrame(box);
   }
 
   async function readTheFrame() {
@@ -636,6 +653,17 @@ export function Reader({ chapterKey }: { chapterKey: string }) {
     const at = view.page;
     setReadingFrame(true);
     try {
+      if (newFrame) {
+        const added = await mangaApi.addFrame(chapterKey, at, frame);
+        if (run !== frameRead.current) return;
+        setLoaded((l) => l && { ...l, data: { ...l.data, pages: l.data.pages.map((p, i) => (i === at ? { ...p, blocks: Object.assign([...p.blocks], { [added.index]: added.block }) } : p)) } });
+        setEdits(saveBubbleEdit(editKey(added.index), undefined));
+        setNewFrame(false);
+        setFrame(undefined);
+        setBlock(added.index); // the new bubble opens, so you see what was read
+        setReadingFrame(false);
+        return;
+      }
       const fixed = await mangaApi.readFrame(chapterKey, at, block, frame);
       if (run !== frameRead.current) return;
       setLoaded((l) => l && { ...l, data: { ...l.data, pages: l.data.pages.map((p, i) => (i === at ? { ...p, blocks: p.blocks.map((b, k) => (k === block ? fixed : b)) } : p)) } });
@@ -762,9 +790,9 @@ export function Reader({ chapterKey }: { chapterKey: string }) {
           <button className="ghost" onClick={cancelFrame}>
             Cancel
           </button>
-          <div className="grow center frame-hint">{readingFrame ? 'Reading the frame…' : 'Drag the corners and edges around the text'}</div>
+          <div className="grow center frame-hint">{readingFrame ? 'Reading the frame…' : newFrame ? 'Drag the frame around the missing text' : 'Drag the corners and edges around the text'}</div>
           <button className="primary" disabled={readingFrame} onClick={() => void readTheFrame()}>
-            {readingFrame ? <span className="spinner" /> : 'Read again'}
+            {readingFrame ? <span className="spinner" /> : newFrame ? 'Read' : 'Read again'}
           </button>
         </div>
       )}
@@ -823,6 +851,7 @@ export function Reader({ chapterKey }: { chapterKey: string }) {
           onEdit={editBubble}
           onMine={(hint) => void mine(hint)}
           onReframe={() => setFrame(current.blocks[block].box)}
+          onAddFrame={() => startNewFrame(block)}
           onClose={() => setBlock(undefined)}
         />
       )}

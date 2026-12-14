@@ -186,10 +186,14 @@ async function chapterPage(file: string, res: OcrPage): Promise<lib.ChapterPage>
 
 const GONE = 'This speech bubble is no longer there. Open the chapter again.';
 
-/** Reads what the frame holds and puts it in place of the bubble. A frame without Japanese text changes nothing. */
-export async function readFrame(key: string, pageIndex: number, blockIndex: number, box: unknown): Promise<lib.PageBlock> {
+/**
+ * Reads what the frame holds and puts it in place of the bubble, or (`blockIndex` 'new') adds it as a bubble of its
+ * own, after the others: a line the text recognition missed or joined to another. A frame without Japanese text changes
+ * nothing. Returns the bubble and its place on the page.
+ */
+export async function readFrame(key: string, pageIndex: number, blockIndex: number | 'new', box: unknown): Promise<{ block: lib.PageBlock; index: number }> {
   const page = lib.readChapterData(key)?.pages[pageIndex];
-  if (!page?.blocks[blockIndex]) throw new Error(GONE);
+  if (!page || (blockIndex !== 'new' && !page.blocks[blockIndex])) throw new Error(GONE);
   if (!ocr.available()) throw new Error('Text recognition is not installed on the laptop.');
   const frame = clampFrame(box, page.w, page.h);
   if (!frame) throw new Error('Frame the text first.');
@@ -200,13 +204,15 @@ export async function readFrame(key: string, pageIndex: number, blockIndex: numb
   // Loaded again: the chapter may have changed during the wait.
   const data = lib.readChapterData(key);
   const blocks = data?.pages[pageIndex]?.blocks;
-  if (!data || !blocks?.[blockIndex]) throw new Error(GONE);
+  if (!data || !blocks || (blockIndex !== 'new' && !blocks[blockIndex])) throw new Error(GONE);
   const block: lib.PageBlock = { box: frame, vertical: framed.vertical, text, framed: true, ...(readings.length ? { readings } : {}) };
-  blocks[blockIndex] = block;
+  // A new bubble goes last: the ones before keep their places (corrections by hand on the phone go by place).
+  const index = blockIndex === 'new' ? blocks.length : blockIndex;
+  blocks[index] = block;
   lib.writeChapterData(data);
   // A new date, so a phone with this chapter saved fetches the new text with its next sync.
   lib.updateChapter(key, { preparedAt: new Date().toISOString() });
-  return block;
+  return { block, index };
 }
 
 // ---- reading a finished chapter again (a better text recognition) ----

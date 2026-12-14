@@ -2,6 +2,10 @@
 
 Release numbers follow `package.json`. The app, the laptop service and the Chrome extension share one number.
 
+## 1.8.10 (2026-12-14)
+
+- Manga reader: **Add a frame** in a speech bubble's sheet, for text the recognition missed or joined to another bubble. The frame starts next to the bubble (below it for a line, left of it for a column); drag it around the text and tap *Read*. The new bubble opens with what was read, is kept when the chapter is read again, and a copy saved on the phone gets it too.
+
 ## 1.8.9 (2026-12-14)
 
 - Container: the voice module (`MODULES=...,tts`) builds again. It needs a C++ compiler for one Japanese package, which is now installed for that step and removed after. Without the module the Listen buttons on a Horu server stayed silent.
