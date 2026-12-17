@@ -570,11 +570,6 @@ img.cover { box-shadow: 0 0 0 var(--hair) var(--line-strong); }
 .reader-sheet .translation { margin-top: 12px; padding-top: 10px; border-top: var(--hair) solid var(--line); }
 .reader-sheet .translation p { margin: 0 0 6px; font-size: 16px; line-height: 23px; }
 .reader-sheet .translation p.hint { font-size: 13px; line-height: 18px; }
-.sentence-translate { margin: 0 0 8px; }
-.sentence-translation { margin-bottom: 12px; padding-bottom: 10px; border-bottom: var(--hair) solid var(--line); }
-.sentence-translation > p.jp { margin: 0 0 6px; font-size: 15px; line-height: 23px; color: var(--text-2); }
-.sentence-translation .translation p { margin: 0 0 6px; font-size: 16px; line-height: 23px; }
-.sentence-translation .translation p.hint { font-size: 13px; line-height: 18px; }
 .word-list { margin: 8px 0 0; }
 .word-list > div { padding: 5px 0; border-top: var(--hair) solid var(--line); }
 .word-list dt { font-size: 15px; line-height: 21px; }

@@ -31,6 +31,7 @@ import {
 import { Icon } from '../components/Icon.tsx';
 import { Nav } from '../components/Nav.tsx';
 import { WordPrep } from '../components/WordPrep.tsx';
+import { ExplainButton } from '../components/SentenceSheet.tsx';
 import type { Cue, JimakuEntry, JimakuFile, Session as SessionInfo, Status } from '../../../shared/types.ts';
 
 export function Watch({ status, refreshStatus, prefill }: { status?: Status; refreshStatus: () => void; prefill?: string[] }) {
@@ -430,6 +431,14 @@ function PhoneWatch({ session, player }: { session: PhoneSession; player?: strin
         </div>
       ) : (
         <div className="clock-line jp"> </div>
+      )}
+      {now >= 0 && (
+        <div className="center">
+          <ExplainButton
+            label="Explain this line"
+            input={{ text: cues[now].text.replace(/\n/g, ''), context: cues.slice(Math.max(0, now - 2), now).map((c) => c.text.replace(/\n/g, ' ')), source: `${session.title}, episode ${session.episode}` }}
+          />
+        </div>
       )}
       {cues.length > 0 && <p className="footnote center">Out of sync? Tap the line the moment you hear it.</p>}
       <button className={`block${clock.running ? '' : ' primary'}`} onClick={startOrPause} style={{ marginTop: 12 }}>

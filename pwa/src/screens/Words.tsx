@@ -10,6 +10,7 @@ import { lookupForm } from '../lib/japanese.ts';
 import { navigate } from '../lib/hooks.ts';
 import { Nav } from '../components/Nav.tsx';
 import { SpeakButton } from '../components/SpeakButton.tsx';
+import { ExplainButton } from '../components/SentenceSheet.tsx';
 import { dueKanji, levelOf, type SkillMap } from '../../../shared/kanjiSkill.ts';
 import { JLPT_LEVELS } from '../../../shared/kanjiPath.ts';
 import { meaningChoices, toCheck, wordOrder, type Grade, type WordPath } from '../../../shared/wordSkill.ts';
@@ -364,6 +365,12 @@ function Session({ review, more }: { review: boolean; more: boolean }) {
               card.sentence
             )}
           </p>
+        )}
+        {/* Not before the answer is out, and not on a choice card: it moves on by itself. */}
+        {card.kind === 'recall' && shown && card.sentence && (
+          <div className="center">
+            <ExplainButton key={card.word} input={{ text: card.sentence, context: [], source: 'A word review' }} />
+          </div>
         )}
       </div>
 

@@ -288,6 +288,7 @@ function Editor({ moment, refresh }: { moment: Moment; refresh: () => void }) {
               <TokenText
                 text={sentence}
                 printed={moment.readings}
+                about={{ source: moment.sourceLabel }}
                 target={target}
                 suggested={suggested}
                 onTokens={setTokens}

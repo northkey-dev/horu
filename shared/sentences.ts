@@ -13,3 +13,20 @@ export function splitSentences(text: string, max = 30): string[] {
     .filter((p) => p && JAPANESE.test(p))
     .slice(0, max);
 }
+
+/** Where the sentence that contains [start, end) of a text begins and ends; a closing bracket stays with its sentence. */
+export function sentenceRange(text: string, start: number, end: number): { from: number; to: number } {
+  let from = 0;
+  for (const m of text.matchAll(/[。！？!?]+[」』）)]*|\n+/g)) {
+    const i = m.index + m[0].length;
+    if (i <= start) from = i;
+    else if (i >= end) return { from, to: i };
+  }
+  return { from, to: text.length };
+}
+
+/** The sentence around [start, end), with up to two sentences before it as context. */
+export function sentenceAround(text: string, start: number, end: number): { text: string; context: string[] } {
+  const { from, to } = sentenceRange(text, start, end);
+  return { text: text.slice(from, to).trim(), context: splitSentences(text.slice(0, from), Infinity).slice(-2) };
+}

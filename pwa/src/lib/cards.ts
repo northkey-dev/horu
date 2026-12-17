@@ -147,6 +147,9 @@ function translationService(p: CardPrefs) {
   return chosen ?? (laptopUp() && p.ai !== 'copy' ? ('laptop' as const) : p.ai === 'copy' ? undefined : firstKey(p));
 }
 
+/** Whether translateLine asks an AI itself (otherwise it copies the prompt, which needs a press). */
+export const canTranslate = () => translationService(cardPrefs()) !== undefined;
+
 /**
  * Starts translating a line the moment it is opened (Settings → This phone). Without an AI nothing happens: the
  * copy-prompt route belongs to a press on Translate, it would overwrite the clipboard. A failure stays silent, the

@@ -2,6 +2,10 @@
 
 Release numbers follow `package.json`. The app, the laptop service and the Chrome extension share one number.
 
+## 1.8.11 (2026-12-17)
+
+- **Explain the sentence** everywhere: tap a word in a text, pasted text, game text or the inbox, and the whole sentence opens in the same sheet as a manga speech bubble, with translation, grammar note and the words one by one. It replaces the small *Translate sentence* in the word sheet. *Watch* has **Explain this line** under the subtitles, and a word review has the button under its example sentence once the answer is shown.
+
 ## 1.8.10 (2026-12-14)
 
 - Manga reader: **Add a frame** in a speech bubble's sheet, for text the recognition missed or joined to another bubble. The frame starts next to the bubble (below it for a line, left of it for a column); drag it around the text and tap *Read*. The new bubble opens with what was read, is kept when the chapter is read again, and a copy saved on the phone gets it too.

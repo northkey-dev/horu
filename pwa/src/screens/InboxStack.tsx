@@ -178,7 +178,7 @@ function SwipeCard({ moment, onCard, onDiscard }: { moment: Moment; onCard: (pla
         <div className="swipe-body">
           <div className="meta ellipsis">{moment.sourceLabel}</div>
           {plan?.sentence ? (
-            <TokenText text={plan.sentence} printed={moment.readings} target={picked} suggested={plan.target} onPick={(l) => setPicked({ start: l.start, end: l.end, form: l.form })} />
+            <TokenText text={plan.sentence} printed={moment.readings} about={{ source: moment.sourceLabel }} target={picked} suggested={plan.target} onPick={(l) => setPicked({ start: l.start, end: l.end, form: l.form })} />
           ) : (
             <p className="muted">{plan ? 'No text for this moment yet.' : ' '}</p>
           )}

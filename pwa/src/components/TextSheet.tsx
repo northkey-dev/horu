@@ -2,29 +2,32 @@ import { useEffect, useState } from 'react';
 import { TokenText } from './TokenText.tsx';
 import { Sheet } from './Sheet.tsx';
 import { SpeakButton } from './SpeakButton.tsx';
-import { translateAhead, translateLine } from '../lib/cards.ts';
+import { canTranslate, translateAhead, translateLine } from '../lib/cards.ts';
 import { TranslationResult, type TranslationState } from './TranslationResult.tsx';
 import type { Printed } from '../../../shared/readings.ts';
 
-// Bottom sheet for one piece of text read off a picture (a manga speech bubble, a line on a photo):
-// words with the dictionary, the text fixed by hand, translated as a whole, or mined. The caller mounts it
-// with a new `key` for every piece of text, so it starts without a translation or an open editor.
+// Bottom sheet for one piece of text (a manga speech bubble, a line on a photo, a sentence opened through
+// SentenceSheet): words with the dictionary, translated and explained as a whole, mined, and for recognised text
+// fixed by hand. The caller mounts it with a new `key` for every piece of text, so it starts without a
+// translation or an open editor.
 
 type Props = {
   /** The text as shown: corrected by hand, else as recognised */
   text: string;
   /** Whether `text` differs from what was recognised */
-  edited: boolean;
+  edited?: boolean;
   /** Where the text is from, for the translation prompt */
   source: string;
   /** Text before this one, as context for the translation */
   context: string[];
-  /** A corrected text, or undefined to go back to the recognised one */
-  onEdit: (text: string | undefined) => void;
+  /** A corrected text, or undefined to go back to the recognised one; left out for text that was not recognised */
+  onEdit?: (text: string | undefined) => void;
   /** Furigana the page prints for this text */
   readings?: Printed[];
-  /** Mine the line, with the tapped word already chosen when there is one */
-  onMine: (targetHint?: string) => void;
+  /** Mine the line, with the tapped word already chosen when there is one; left out where there is nothing to mine */
+  onMine?: (targetHint?: string) => void;
+  /** Explain it on opening: the press that opened the sheet asked for that */
+  auto?: boolean;
   /** Change the frame around the text so it is read again; left out where there is none */
   onReframe?: () => void;
   /** Frame text the recognition missed (e.g. a line it joined to this bubble) as a bubble of its own */
@@ -32,12 +35,13 @@ type Props = {
   onClose: () => void;
 };
 
-export function TextSheet({ text, readings, edited, source, context, onEdit, onMine, onReframe, onAddFrame, onClose }: Props) {
+export function TextSheet({ text, readings, edited, source, context, onEdit, onMine, auto, onReframe, onAddFrame, onClose }: Props) {
   const [translation, setTranslation] = useState<TranslationState>();
   const [draft, setDraft] = useState<string>();
 
   // A moment after opening, so flipping through bubbles costs nothing. Closing the sheet cancels it.
   useEffect(() => {
+    if (auto && canTranslate()) return void translate();
     const ahead = setTimeout(() => translateAhead({ text, context, source, readings }), 600);
     return () => clearTimeout(ahead);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -53,7 +57,7 @@ export function TextSheet({ text, readings, edited, source, context, onEdit, onM
   }
 
   function save(value: string | undefined) {
-    onEdit(value?.trim() || undefined);
+    onEdit?.(value?.trim() || undefined);
     setDraft(undefined);
     setTranslation(undefined);
   }
@@ -61,7 +65,7 @@ export function TextSheet({ text, readings, edited, source, context, onEdit, onM
   return (
     <Sheet className="reader-sheet" onClose={onClose}>
       {draft === undefined ? (
-        <TokenText text={text} printed={readings} className="sentence" highlight pickLabel="Mine with this word" onPick={(l) => onMine(l.form)} onDismissAll={onClose} />
+        <TokenText text={text} printed={readings} className="sentence" highlight explain={false} pickLabel="Mine with this word" onPick={onMine && ((l) => onMine(l.form))} onDismissAll={onClose} />
       ) : (
         <div>
           <textarea className="jp bubble-edit" rows={3} value={draft} autoFocus onChange={(e) => setDraft(e.target.value)} />
@@ -78,9 +82,11 @@ export function TextSheet({ text, readings, edited, source, context, onEdit, onM
       {draft === undefined && (
         <div className="row" style={{ gap: 4, marginTop: 4, flexWrap: 'wrap' }}>
           <SpeakButton text={text} readings={readings} label="Listen" />
-          <button className="ghost small" onClick={() => setDraft(text)}>
-            Fix the text
-          </button>
+          {onEdit && (
+            <button className="ghost small" onClick={() => setDraft(text)}>
+              Fix the text
+            </button>
+          )}
           {onReframe && (
             <button className="ghost small" onClick={onReframe}>
               Adjust the frame
@@ -105,13 +111,17 @@ export function TextSheet({ text, readings, edited, source, context, onEdit, onM
             <button className="grow" disabled={translation === 'busy'} onClick={() => translate()}>
               {translation === 'busy' ? <span className="spinner" /> : 'Translate'}
             </button>
-            <button className="primary grow" onClick={() => onMine()}>
-              Mine this line
-            </button>
+            {onMine && (
+              <button className="primary grow" onClick={() => onMine()}>
+                Mine this line
+              </button>
+            )}
           </div>
-          <p className="hint center" style={{ margin: '10px 0 0' }}>
-            Tap a word for its meaning; there you can mine the line with that word already chosen. Otherwise you pick the word in the inbox.
-          </p>
+          {onMine && (
+            <p className="hint center" style={{ margin: '10px 0 0' }}>
+              Tap a word for its meaning; there you can mine the line with that word already chosen. Otherwise you pick the word in the inbox.
+            </p>
+          )}
         </>
       )}
     </Sheet>

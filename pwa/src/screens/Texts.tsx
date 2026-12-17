@@ -26,9 +26,10 @@ import {
 import { Nav } from '../components/Nav.tsx';
 import { currentMode } from '../lib/mode.ts';
 import { isWord, TokenText } from '../components/TokenText.tsx';
+import { sentenceAround } from '../../../shared/sentences.ts';
 
 // Text reader: articles, books and pasted text with unknown words underlined. Tap a word for the dictionary
-// and its status, or to translate the sentence around it; "Add sentence to inbox" mines that sentence.
+// and its status, or to have the sentence around it explained; "Add sentence to inbox" mines that sentence.
 // Words of paragraphs you read past count as words read (XP on the laptop).
 
 export function Texts({ id }: { id?: string }) {
@@ -217,35 +218,6 @@ function Library() {
   );
 }
 
-/** Where the sentence of a paragraph that contains [start, end) begins and ends. */
-function sentenceRange(text: string, start: number, end: number): { from: number; to: number } {
-  const ends = /[。！？!?]/g;
-  let from = 0;
-  let to = text.length;
-  for (const m of text.matchAll(ends)) {
-    const i = m.index! + 1;
-    if (i <= start) from = i;
-    else if (i >= end) {
-      to = i;
-      break;
-    }
-  }
-  return { from, to };
-}
-
-/** The sentence of a paragraph that contains [start, end). */
-function sentenceAt(text: string, start: number, end: number): string {
-  const { from, to } = sentenceRange(text, start, end);
-  return text.slice(from, to).trim();
-}
-
-/** The sentence around a tapped word, to translate, with up to two sentences before it as context. */
-const translateInput = (text: string, source: string) => (start: number, end: number) => {
-  const { from, to } = sentenceRange(text, start, end);
-  const before = text.slice(0, from).match(/[^。！？!?]+[。！？!?]*/g) ?? [];
-  return { text: text.slice(from, to).trim(), context: before.map((s) => s.trim()).filter(Boolean).slice(-2), source };
-};
-
 function ReadText({ id }: { id: string }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof getText>> | null>();
   const [furigana, setFurigana] = useState(() => localStorage.getItem('horu-furigana') === '1');
@@ -284,9 +256,9 @@ function ReadText({ id }: { id: string }) {
     setFurigana(!furigana);
   }
 
-  const mine = (text: string, time?: LineTime) => (l: Lookup) => {
+  const mine = (text: string, time?: LineTime) => (l: Pick<Lookup, 'start' | 'end' | 'form'>) => {
     if (!time) {
-      mineText(sentenceAt(text, l.start, l.end), l.form, data!.meta.title, data!.meta.source);
+      mineText(sentenceAround(text, l.start, l.end).text, l.form, data!.meta.title, data!.meta.source);
       return flash('Sentence added to the inbox');
     }
     void clipLine(id, time)
@@ -320,7 +292,7 @@ function ReadText({ id }: { id: string }) {
         </button>
       </div>
       <p className="footnote" style={{ marginTop: 4 }}>
-        Tap a word for the dictionary, or to translate the whole sentence it stands in.
+        Tap a word for the dictionary, or to have the whole sentence it stands in explained.
       </p>
       {data.meta.job && <div className="banner info">The laptop is still writing the lines of this recording. Come back in a while.</div>}
       {src && (
@@ -379,7 +351,7 @@ function Paragraph({
   time?: LineTime;
   current?: boolean;
   onPlay?: () => void;
-  onPick: (l: Lookup) => void;
+  onPick: (l: Pick<Lookup, 'start' | 'end' | 'form'>) => void;
   onReadPast: (words: number) => void;
 }) {
   const el = useRef<HTMLDivElement>(null);
@@ -413,7 +385,7 @@ function Paragraph({
         </button>
       )}
       {near ? (
-        <TokenText text={text} className="reader-p" highlight furiganaToggle={false} onPick={onPick} pickLabel="Add sentence to inbox" sentenceAt={translateInput(text, source)} />
+        <TokenText text={text} className="reader-p" highlight furiganaToggle={false} onPick={onPick} pickLabel="Add sentence to inbox" about={{ source, mine: (at, word) => onPick({ ...at, form: word }) }} />
       ) : (
         <div className="reader-p plain jp">{text}</div>
       )}
@@ -452,8 +424,8 @@ function GameText() {
     };
   }, []);
 
-  const mine = (text: string) => (l: Lookup) => {
-    mineText(sentenceAt(text, l.start, l.end), l.form, title.trim() || 'Game', 'Game');
+  const mine = (text: string) => (l: Pick<Lookup, 'start' | 'end' | 'form'>) => {
+    mineText(sentenceAround(text, l.start, l.end).text, l.form, title.trim() || 'Game', 'Game');
     flash('Line added to the inbox');
   };
 
@@ -491,7 +463,7 @@ function GameText() {
             furiganaToggle={false}
             onPick={mine(l.text)}
             pickLabel="Add line to inbox"
-            sentenceAt={translateInput(l.text, `Game: ${title.trim() || 'a video game'}`)}
+            about={{ source: `Game: ${title.trim() || 'a video game'}`, mine: (at, word) => mine(l.text)({ ...at, form: word }) }}
           />
         ))}
         <div ref={end} />

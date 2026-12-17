@@ -39,7 +39,7 @@ If Horu helps your studying, a ⭐ star above helps other learners find it. Than
 
 **Reading**
 - Manga through Suwayomi sources you choose, uploaded `.cbz` files, or your Komga/Kavita server. Text recognition with mokuro (or `.mokuro` files you already have). Tap a speech bubble, then a word for the dictionary, or translate the whole bubble. Chapters can be saved on the phone. See [Manga](#manga).
-- Text reader for articles, EPUB books and pasted text. Unknown words are underlined; tap one for the dictionary.
+- Text reader for articles, EPUB books and pasted text. Unknown words are underlined; tap one for the dictionary. **Explain the sentence** in the same sheet opens the whole sentence like a manga speech bubble: translation, a grammar note and the words one by one. The same button is there wherever you can tap a word (inbox, game text).
 - Podcasts and audio books: the recording plays under its lines (from a transcript file, or written by Whisper on the laptop); a mined line keeps its sound.
 - **Camera:** photograph a sign, a menu, a packet or a pullover. The laptop reads the text, you tap a line on the picture for the dictionary, a translation or a card. Without the laptop, copy the text with the phone's own text recognition (Live Text, Google Lens) and paste it. See [Camera](#camera).
 - Photos of book pages become text for the text reader: the laptop reads the photo, or you paste the text.

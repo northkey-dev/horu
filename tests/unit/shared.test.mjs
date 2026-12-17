@@ -145,3 +145,12 @@ test('frame: reading a chapter again keeps bubbles framed by hand, in their plac
   assert.deepEqual(keepFramed([hand], [block('b', [0, 500, 90, 600])]).map((b) => b.text), ['b', 'hand']);
   assert.deepEqual(keepFramed([block('old', [0, 0, 50, 50])], after), after);
 });
+
+test('the sentence around a tapped word, with the two before it', async () => {
+  const { sentenceAround } = await import('../../shared/sentences.ts');
+  const text = '朝だ。雨が降る。「行くぞ！」猫が鳴いた。';
+  const at = (word) => sentenceAround(text, text.indexOf(word), text.indexOf(word) + word.length);
+  assert.deepEqual(at('朝'), { text: '朝だ。', context: [] });
+  assert.deepEqual(at('行く'), { text: '「行くぞ！」', context: ['朝だ。', '雨が降る。'] });
+  assert.deepEqual(at('猫'), { text: '猫が鳴いた。', context: ['雨が降る。', '「行くぞ！」'] });
+});

@@ -5,7 +5,8 @@ import { statusOf } from '../lib/words.ts';
 import type { WordStatus } from '../../../shared/words.ts';
 import { printedReading, type Printed } from '../../../shared/readings.ts';
 import { WordSheet } from './WordSheet.tsx';
-import type { TranslateInput } from '../../../shared/ai.ts';
+import { sentenceAround } from '../../../shared/sentences.ts';
+import { SentenceSheet } from './SentenceSheet.tsx';
 
 // Japanese text where every word can be tapped for a dictionary lookup. With `highlight`, words not known
 // yet are underlined (new strongly, status 1-3 fainter), like the browser extension does on web pages.
@@ -25,8 +26,10 @@ type Props = {
   printed?: Printed[];
   /** Show the furigana switch under the text (the reader has one for all paragraphs) */
   furiganaToggle?: boolean;
-  /** Running text: the sentence around a tapped word, which its word sheet offers to translate */
-  sentenceAt?: (start: number, end: number) => TranslateInput;
+  /** For the explanation of the sentence around a tapped word: where the text is from, and how to mine that sentence */
+  about?: { source: string; mine?: (at: { start: number; end: number }, word: string) => void };
+  /** Offer that explanation (off where the text already sits in a sheet that explains it) */
+  explain?: boolean;
 };
 
 const CONTENT_POS = new Set(['名詞', '動詞', '形容詞', '副詞', '形容動詞', '感動詞', '連体詞']);
@@ -41,10 +44,11 @@ function readFurigana(): boolean {
   }
 }
 
-export function TokenText({ text, target, suggested, onPick, onTokens, className = 'sentence', highlight, pickLabel, furiganaToggle = true, printed, onDismissAll, sentenceAt }: Props) {
+export function TokenText({ text, target, suggested, onPick, onTokens, className = 'sentence', highlight, pickLabel, furiganaToggle = true, printed, onDismissAll, about, explain = true }: Props) {
   const [tokens, setTokens] = useState<Token[]>();
   const [statuses, setStatuses] = useState<Record<string, WordStatus | undefined>>();
   const [open, setOpen] = useState<number>();
+  const [explaining, setExplaining] = useState<{ start: number; end: number }>();
   const [furigana, setFurigana] = useState(readFurigana);
   // Words the tokenizer has no reading for get one from KANJIDIC (shown fainter: a guess).
   const [kanji, setKanji] = useState<Record<string, KanjiInfo>>();
@@ -136,7 +140,14 @@ export function TokenText({ text, target, suggested, onPick, onTokens, className
             if (highlight) statusOf([...new Set(tokens.filter(isWord).map((x) => x.base))]).then(setStatuses, () => undefined);
           }}
           pickLabel={pickLabel}
-          sentence={sentenceAt?.(tokens[open].start, tokens[open].end)}
+          onExplain={
+            explain
+              ? () => {
+                  setExplaining({ start: tokens[open].start, end: tokens[open].end });
+                  setOpen(undefined);
+                }
+              : undefined
+          }
           onCloseAll={
             onDismissAll &&
             (() => {
@@ -151,6 +162,19 @@ export function TokenText({ text, target, suggested, onPick, onTokens, className
               setOpen(undefined);
             })
           }
+        />
+      )}
+      {explaining && (
+        <SentenceSheet
+          input={{ ...sentenceAround(text, explaining.start, explaining.end), source: about?.source ?? 'Japanese text', readings: printed }}
+          onMine={
+            about?.mine &&
+            ((word) => {
+              about.mine!(explaining, word ?? '');
+              setExplaining(undefined);
+            })
+          }
+          onClose={() => setExplaining(undefined)}
         />
       )}
     </>

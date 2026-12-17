@@ -3,7 +3,7 @@ import { api } from '../lib/api.ts';
 import type { Translation } from '../../../shared/ai.ts';
 
 // The answer of translateLine: the translation, a note, the words one by one, Good/Poor for the laptop's AI log
-// and Ask again. Shared by the line sheet (manga bubble, photo line) and the word sheet (sentence of a text).
+// and Ask again. Shown in the line sheet (TextSheet).
 
 export type TranslationState = Translation | 'busy' | 'copied' | { error: string };
 
