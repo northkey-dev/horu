@@ -56,9 +56,12 @@ const TRACKS = {
 
 // ---- the word note type ----
 
-const WORD_FRONT = `<div class="word">{{Word}}</div>`;
-// The back shows the word with furigana over its kanji (field WordFurigana); the front stays bare, so the reading can be recalled.
-const WORD_BACK = `<div class="word">{{#WordFurigana}}{{WordFurigana}}{{/WordFurigana}}{{^WordFurigana}}{{Word}}{{/WordFurigana}}</div><hr id="answer">
+// One template for both sides: the word with its furigana (field WordFurigana, the plain word when it is empty).
+const RUBY = `{{#WordFurigana}}{{WordFurigana}}{{/WordFurigana}}{{^WordFurigana}}{{Word}}{{/WordFurigana}}`;
+// The front hides the furigana so the reading can be recalled; a tap on the word shows them. The back shows them.
+const WORD_FRONT = `<div class="word peek" onclick="this.classList.toggle('show')">${RUBY}</div>
+<div class="tap">tap the word for furigana</div>`;
+const WORD_BACK = `<div class="word">${RUBY}</div><hr id="answer">
 <div class="reading">{{Reading}}</div>
 <div class="meaning">{{Meaning}}</div>
 <div class="level">{{Level}}</div>
@@ -67,6 +70,9 @@ const WORD_CSS = `.card { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Goth
 .nightMode.card, .night_mode .card { background: #1e1e1e; color: #eee; }
 .word { font-size: 52px; margin: 28px 0; }
 .word rt { font-size: 18px; color: #868e96; }
+.peek rt { visibility: hidden; }
+.peek.show rt { visibility: visible; }
+.tap { font-size: 12px; color: #adb5bd; }
 .reading { font-size: 28px; margin: 8px 0; }
 .meaning { font-size: 22px; margin: 10px 0; }
 .level { font-size: 12px; color: #868e96; margin-top: 16px; }`;
@@ -84,13 +90,20 @@ async function ensureWordModel(): Promise<void> {
     log.info('Created Anki note type', WORD_MODEL);
     return;
   }
-  // A note type from before the furigana: add the field and the new back (the cards are filled in fillFurigana).
+  // A note type from before the furigana: add the field.
   const fields = await invoke<string[]>('modelFieldNames', { modelName: WORD_MODEL });
-  if (fields.includes('WordFurigana')) return;
-  await invoke('modelFieldAdd', { modelName: WORD_MODEL, fieldName: 'WordFurigana' });
-  await invoke('updateModelTemplates', { model: { name: WORD_MODEL, templates: { Word: { Front: WORD_FRONT, Back: WORD_BACK } } } });
-  await invoke('updateModelStyling', { model: { name: WORD_MODEL, css: WORD_CSS } });
-  log.info('Anki note type', WORD_MODEL, 'now shows furigana on the back');
+  if (!fields.includes('WordFurigana')) {
+    await invoke('modelFieldAdd', { modelName: WORD_MODEL, fieldName: 'WordFurigana' });
+    log.info('Anki note type', WORD_MODEL, 'got the field WordFurigana');
+  }
+  // The templates and the style follow this file (a change here reaches Anki with the next sync).
+  const templates = await invoke<Record<string, { Front: string; Back: string }>>('modelTemplates', { modelName: WORD_MODEL });
+  if (templates.Word?.Front !== WORD_FRONT || templates.Word?.Back !== WORD_BACK) {
+    await invoke('updateModelTemplates', { model: { name: WORD_MODEL, templates: { Word: { Front: WORD_FRONT, Back: WORD_BACK } } } });
+    log.info('Anki note type', WORD_MODEL, 'has new templates');
+  }
+  const { css } = await invoke<{ css: string }>('modelStyling', { modelName: WORD_MODEL });
+  if (css !== WORD_CSS) await invoke('updateModelStyling', { model: { name: WORD_MODEL, css: WORD_CSS } });
 }
 
 /** Fills WordFurigana of the word notes that have none yet (the cards made before it existed). */
