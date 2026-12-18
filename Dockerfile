@@ -29,7 +29,8 @@ RUN set -eux; \
     case ",$MODULES," in *,manga,*|*,whisper,*|*,tts,*) packages="$packages python3 python3-venv libgl1 libglib2.0-0 libsndfile1";; esac; \
     case ",$MODULES," in *,manga,*) packages="$packages openjdk-21-jre-headless";; esac; \
     apt-get update; \
-    apt-get install -y --no-install-recommends $packages; \
+    ok=; for try in 1 2 3 4 5 6; do apt-get install -y --no-install-recommends --fix-missing $packages && ok=1 && break; echo "apt-get install failed (try $try), downloading again"; sleep 5; done; \
+    [ -n "$ok" ]; \
     rm -rf /var/lib/apt/lists/*
 
 # Service dependencies only (the service runs its TypeScript directly)
@@ -72,7 +73,8 @@ RUN set -eux; \
     case ",$MODULES," in *,whisper,*) tools/.venv/bin/pip install --no-cache-dir 'faster-whisper==1.2.1';; esac; \
     case ",$MODULES," in *,tts,*) \
       [ -d tools/.venv ] || python3 -m venv tools/.venv; \
-      apt-get update; apt-get install -y --no-install-recommends g++ python3-dev; \
+      apt-get update; \
+      ok=; for try in 1 2 3 4 5 6; do apt-get install -y --no-install-recommends --fix-missing g++ python3-dev && ok=1 && break; sleep 5; done; [ -n "$ok" ]; \
       tools/.venv/bin/pip install --no-cache-dir 'kokoro-onnx==0.6.1' 'misaki[ja]==0.7.4' 'soundfile==0.14.0' 'edge-tts==7.3.1'; \
       apt-get purge -y --auto-remove g++ python3-dev; rm -rf /var/lib/apt/lists/*; \
       mkdir -p tools/tts; \
