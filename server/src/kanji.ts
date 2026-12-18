@@ -6,6 +6,7 @@ import { downloadReleaseJson } from './download.ts';
 import { invoke } from './anki.ts';
 import { log } from './log.ts';
 import { kanjiOf, type KanjiInfo } from '../../shared/kanji.ts';
+import { DECK_KANJI } from '../../shared/ankiDecks.ts';
 
 // KANJIDIC: the fallback when JMdict has no word (meanings per character, readings for furigana), served
 // to the phone like JMdict. Also optional kanji cards (Settings → "Kanji cards"): for every new kanji in a
@@ -14,7 +15,8 @@ import { kanjiOf, type KanjiInfo } from '../../shared/kanji.ts';
 const KANJI_FILE = path.join(DICT_DIR, 'kanjidic.json');
 export const KANJI_GZ = KANJI_FILE + '.gz';
 const DONE_FILE = path.join(DATA_DIR, 'kanji-cards.json');
-const MODEL = 'Horu Kanji';
+export const KANJI_MODEL = 'Horu Kanji';
+const MODEL = KANJI_MODEL;
 
 let kanjidic: Record<string, KanjiInfo> | undefined;
 let loading: Promise<Record<string, KanjiInfo>> | undefined;
@@ -81,7 +83,7 @@ const CSS = `.card { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", 
 .readings span { display: inline-block; font-size: 12px; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
 .example { font-size: 18px; margin-top: 14px; }`;
 
-async function ensureModel(): Promise<void> {
+export async function ensureKanjiModel(): Promise<void> {
   const models = await invoke<string[]>('modelNames');
   if (models.includes(MODEL)) return;
   await invoke('createModel', {
@@ -101,8 +103,8 @@ export async function addKanjiCards(word: string, reading: string, sentence: str
     const fresh = [...new Set(word.match(/[㐀-鿿]/g) ?? [])].filter((k) => !done.has(k));
     if (!fresh.length) return 0;
     const dic = await loadKanjidic();
-    await ensureModel();
-    const deck = `${getSettings().deckName}::Kanji`;
+    await ensureKanjiModel();
+    const deck = getSettings().ankiLearn ? DECK_KANJI : `${getSettings().deckName}::Kanji`;
     await invoke('createDeck', { deck });
     let added = 0;
     for (const k of fresh) {

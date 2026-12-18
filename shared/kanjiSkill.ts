@@ -8,7 +8,15 @@ import type { KanjiInfo } from './kanji.ts';
 // Nothing else counts: not having seen the kanji, not a word in Anki (it is there after one review, forgotten or not),
 // and not the JLPT starter list (an assumption).
 
-export type Skill = { box: number; /** Day (YYYY-MM-DD) of the last round */ at: string; right: number; wrong: number };
+export type Skill = {
+  box: number;
+  /** Day (YYYY-MM-DD) of the last round */
+  at: string;
+  right: number;
+  wrong: number;
+  /** Day (YYYY-MM-DD) the next round is due, when Anki holds the schedule of this card (shared/ankiSkill.ts) */
+  due?: string;
+};
 export type SkillMap = Record<string, Skill>;
 /** 0 nothing yet, 1 red stamp, 2 gold stamp */
 export type Level = 0 | 1 | 2;
@@ -27,11 +35,15 @@ export function daysBetween(from: string, to: string): number {
 
 /** A stamped kanji whose wait is over: time for its next round. */
 export function isDue(skill: Skill | undefined, day: string): boolean {
-  return !!skill && skill.box > 0 && daysBetween(skill.at, day) >= WAIT_DAYS[Math.min(skill.box, MAX_BOX)];
+  if (!skill || skill.box <= 0) return false;
+  // A card in Anki is due when Anki says so, so a review is never asked twice, here and there.
+  if (skill.due) return skill.due <= day;
+  return daysBetween(skill.at, day) >= WAIT_DAYS[Math.min(skill.box, MAX_BOX)];
 }
 
 /** The day a stamped kanji is due next. */
 export function dueDay(skill: Skill): string {
+  if (skill.due) return skill.due;
   const d = new Date(`${skill.at}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + WAIT_DAYS[Math.min(skill.box, MAX_BOX)]);
   return d.toISOString().slice(0, 10);
@@ -52,12 +64,16 @@ export function afterRound(skill: Skill | undefined, correct: boolean, day: stri
   return { box: Math.min(MAX_BOX, s.box + 1), at: day, right: s.right + 1, wrong: s.wrong };
 }
 
-/** Two copies of the skill (phone and laptop): per kanji the one with the later round wins, on a tie the higher box. */
+/**
+ * Two copies of the skill (phone and laptop, or Horu and Anki): per kanji the one with the later round wins. On a tie
+ * the one with a schedule from Anki (`due`) wins, because it has seen every answer, then the higher box.
+ */
 export function mergeSkill(a: SkillMap, b: SkillMap): SkillMap {
   const out: SkillMap = { ...a };
   for (const [k, s] of Object.entries(b)) {
     const mine = out[k];
-    if (!mine || s.at > mine.at || (s.at === mine.at && s.box > mine.box)) out[k] = s;
+    if (!mine || s.at > mine.at) out[k] = s;
+    else if (s.at === mine.at && (s.due && !mine.due ? true : !s.due && mine.due ? false : s.box > mine.box)) out[k] = s;
   }
   return out;
 }

@@ -120,7 +120,7 @@ export async function noteTypeId(): Promise<number | undefined> {
 
 type DeckConfig = { id: number; name: string; new: { perDay: number } };
 
-async function ensureDeck(deck: string): Promise<void> {
+export async function ensureDeck(deck: string, perDay = getSettings().newCardsPerDay): Promise<void> {
   const decks = await invoke<string[]>('deckNames');
   if (decks.includes(deck)) return;
   await invoke('createDeck', { deck });
@@ -131,7 +131,7 @@ async function ensureDeck(deck: string): Promise<void> {
     await invoke('setDeckConfigId', { decks: [deck], configId: id });
     config = await invoke<DeckConfig>('getDeckConfig', { deck });
   }
-  config.new.perDay = getSettings().newCardsPerDay;
+  config.new.perDay = perDay;
   await invoke('saveDeckConfig', { config });
   log.info(`Created deck "${deck}" with ${config.new.perDay} new cards/day`);
 }
@@ -224,7 +224,7 @@ export async function existingTargets(words: string[]): Promise<Set<string>> {
   return new Set(words.filter((_, i) => Array.isArray(results[i]) && (results[i] as unknown[]).length > 0));
 }
 
-export type CardInfo = { cardId: number; note: number; modelName: string; deckName: string; interval: number; type: number; fields: Record<string, { value: string }> };
+export type CardInfo = { cardId: number; note: number; modelName: string; deckName: string; interval: number; type: number; queue: number; due: number; reps: number; lapses: number; mod: number; fields: Record<string, { value: string }> };
 
 /** Card details for an Anki search (batched; used to estimate known vocabulary). */
 export async function cardsFor(query: string): Promise<CardInfo[]> {

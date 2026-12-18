@@ -2,6 +2,14 @@
 
 Release numbers follow `package.json`. The app, the laptop service and the Chrome extension share one number.
 
+## 1.9.0 (2026-12-18)
+
+- **Anki follows Learn mode** (*Settings → Cards on the laptop → Anki follows Learn mode*, off by default). Anki on the server holds the schedule of every kanji and JLPT word that has a card there, and Learn mode follows it:
+  - Decks: `Horu::Kanji`, `Horu::Wörter::N5`, `Horu::Wörter::N4` (opens with 10 new words a day once N5 is nearly done) and `Horu::Sätze` for the sentence cards, which move there once.
+  - A kanji you learned in Learn mode, or a word you have a box for, gets its card as a review card with the interval of its box. The N5 and N4 words come as new cards, 10 a day.
+  - A round in Learn mode answers the card in Anki when it is due there (wrong: Again, right: Good, a jump of two boxes: Easy). A review in Anki (on the phone, after it syncs) moves the box, the stamp and the due day in Learn mode: a card Anki holds is asked once, in Anki or in Learn mode, never in both. The Progress numbers come from the same cards.
+  - The server syncs with AnkiWeb every 30 minutes and after each round, so AnkiMobile sees the same cards.
+
 ## 1.8.11 (2026-12-17)
 
 - **Explain the sentence** everywhere: tap a word in a text, pasted text, game text or the inbox, and the whole sentence opens in the same sheet as a manga speech bubble, with translation, grammar note and the words one by one. It replaces the small *Translate sentence* in the word sheet. *Watch* has **Explain this line** under the subtitles, and a word review has the button under its example sentence once the answer is shown.

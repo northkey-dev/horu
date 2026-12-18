@@ -22,7 +22,7 @@ import type { Settings as S, Status } from '../../../shared/types.ts';
 
 const MPV_PIPE = String.raw`\\.\pipe\mpvsocket`;
 
-type Toggle = 'jlptBaseline' | 'autoMatchWhisper' | 'kanjiCards' | 'animeScreenshot' | 'voiceCards' | 'voiceOnline' | 'reminderEnabled' | 'seasonAlerts' | 'chapterAlerts' | 'prepBeforeWatch' | 'prepBeforeRead' | 'showAdultSources';
+type Toggle = 'jlptBaseline' | 'autoMatchWhisper' | 'kanjiCards' | 'ankiLearn' | 'animeScreenshot' | 'voiceCards' | 'voiceOnline' | 'reminderEnabled' | 'seasonAlerts' | 'chapterAlerts' | 'prepBeforeWatch' | 'prepBeforeRead' | 'showAdultSources';
 
 const TABS = [
   ['phone', 'Phone'],
@@ -393,6 +393,7 @@ export function Settings({ status }: { status?: Status }) {
               {modules?.voice && toggle('voiceCards', 'Voice on cards without sound', 'Manga, text and photo cards get a computer voice reading the sentence. It runs on the laptop and costs nothing. It can misread a word: the furigana on the card count.')}
               {modules?.voice && toggle('voiceOnline', 'Natural voice for Listen', 'The Listen buttons in the reader use the neural Japanese voice of Microsoft Edge (free, needs internet on the laptop). The sentence is sent to Microsoft for that. Off: the voice of this computer (Kokoro) or the phone.')}
               {toggle('kanjiCards', 'Kanji cards', 'Also add one card per new kanji of a target word (subdeck “::Kanji”).')}
+              {toggle('ankiLearn', 'Anki follows Learn mode', 'Kanji and words you learn get cards in Anki (decks Horu::Kanji and Horu::Wörter::N5, N4), the JLPT N5 and N4 words come as new cards, and what you answer here or in Anki counts in both: the boxes, stamps and due days in Learn mode follow Anki. Needs Anki on the server.')}
             </div>
 
             <h2>Preparation</h2>

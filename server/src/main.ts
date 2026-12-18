@@ -10,6 +10,7 @@ import { attachExtension } from './extensionHub.ts';
 import { ensureDictionary, lookupIndex } from './dict.ts';
 import { ensureKanjidic } from './kanji.ts';
 import { ensureLearnData } from './learnData.ts';
+import { startLearnSync } from './ankiLearn.ts';
 import { tokenizer } from './japanese.ts';
 import { apiRouter, dictRouter, pairPage } from './routes.ts';
 import { mangaRouter, startMangaWorker } from './manga/routes.ts';
@@ -122,6 +123,7 @@ server.listen(PORT, '0.0.0.0', () => {
   void tokenizer();
   void ensureDictionary().then(() => lookupIndex()); // warm the laptop-side lookup the phone falls back on
   ensureKanjidic();
+  startLearnSync();
   void ensureLearnData();
   const purge = () => {
     const n = purgeOldMedia(getSettings().keepDays);

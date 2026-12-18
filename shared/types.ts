@@ -132,6 +132,8 @@ export type Settings = {
   jlptBaseline: boolean;
   autoMatchWhisper: boolean;
   kanjiCards: boolean;
+  /** Learn mode follows Anki: kanji and words get cards in Anki, and the progress is shared both ways (server/src/ankiLearn.ts) */
+  ankiLearn: boolean;
   /** Put the video frame on anime cards (manga cards always get their panel). */
   animeScreenshot: boolean;
   /** A computer voice on cards without sound (server/src/tts.ts) */

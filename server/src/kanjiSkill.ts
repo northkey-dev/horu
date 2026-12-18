@@ -2,7 +2,8 @@ import path from 'node:path';
 import { DATA_DIR, writeJsonAtomic } from './config.ts';
 import { readJsonKeepingDamaged } from './jsonFile.ts';
 import { KANJI_CHAR } from '../../shared/kanji.ts';
-import { mergeSkill, type SkillMap } from '../../shared/kanjiSkill.ts';
+import { applyAnki } from '../../shared/ankiSkill.ts';
+import { mergeSkill, type Skill, type SkillMap } from '../../shared/kanjiSkill.ts';
 
 // The quiz progress per kanji (shared/kanjiSkill.ts). The phone is where the rounds happen; the laptop keeps a copy
 // that is part of the backup, and a second phone picks it up from here.
@@ -20,13 +21,22 @@ function clean(input: unknown): SkillMap {
     if ([...k].length !== 1 || !KANJI_CHAR.test(k) || !v || typeof v !== 'object') continue;
     const num = (x: unknown, max: number) => Math.max(0, Math.min(max, Math.round(Number(x) || 0)));
     const at = /^\d{4}-\d{2}-\d{2}$/.test(String(v.at)) ? String(v.at) : '';
-    out[k] = { box: num(v.box, 9), at, right: num(v.right, 100000), wrong: num(v.wrong, 100000) };
+    const entry: Skill = { box: num(v.box, 9), at, right: num(v.right, 100000), wrong: num(v.wrong, 100000) };
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(v.due))) entry.due = String(v.due);
+    out[k] = entry;
   }
   return out;
 }
 
 export function mergeIntoSkill(input: unknown): SkillMap {
   skill = mergeSkill(skill, clean(input));
+  writeJsonAtomic(FILE, skill);
+  return skill;
+}
+
+/** What Anki knows about its cards (shared/ankiSkill.ts `applyAnki`). */
+export function applyAnkiSkill(entries: unknown): SkillMap {
+  skill = applyAnki(skill, clean(entries));
   writeJsonAtomic(FILE, skill);
   return skill;
 }

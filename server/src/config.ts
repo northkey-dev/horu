@@ -52,6 +52,7 @@ const DEFAULT_SETTINGS: Settings = {
   jlptBaseline: true,
   autoMatchWhisper: !process.env.HORU_DOCKER,
   kanjiCards: false,
+  ankiLearn: false,
   animeScreenshot: false,
   voiceCards: true,
   voiceOnline: true,

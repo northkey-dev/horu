@@ -144,6 +144,8 @@ Horu has two modes on the same data, each with its own tab bar. **Anime & Manga*
 
 **Progress** (the former Insights) shows your streak, daily goal, level, a calendar, last week next to the week before (XP, days studied, new words, reviews and cards), the Anki history and what you mined.
 
+**Anki follows Learn mode** (*Settings → Anki follows Learn mode*, needs Anki on the server or laptop). Anki then holds the schedule of every kanji and word that has a card, and Learn mode follows it. Kanji you learned and the JLPT N5 and N4 words get cards in the decks `Horu::Kanji`, `Horu::Wörter::N5` and `Horu::Wörter::N4`; what you already have in Learn mode enters Anki as review cards with the interval of its box. A round here answers the card in Anki when it is due there; a review in Anki moves the box, the stamp and the due day here. So a review is asked once, where you do it, and Progress shows what Anki knows. The sentence cards live in `Horu::Sätze`. A kanji stamp can now come from Anki: gold from a card interval of three weeks. Horu syncs with AnkiWeb every 30 minutes and after rounds. The N4 deck gives no new cards until N5 is nearly done (change it in Anki's deck options). State: `data/anki-learn.json`.
+
 Kanji and word progress are kept on the phone and copied to the laptop (`data/kanji-skill.json`, `data/word-skill.json`, both part of the backup and the phone backup). The laptop downloads the stroke order (KanjiVG), the kanji levels (kanji-data) and the JLPT lists once at start into `data/dict/` (`strokes.json`, `learn.json`).
 
 ## The List tab
@@ -588,6 +590,7 @@ Every option in **Settings**. The page has six tabs (the last one you used stays
 | | AI answers are kept | Every explanation and translation the laptop's AI writes is saved in `data/ai-log.jsonl` (one line each: the text that went in, the answer, which AI). Asking for the same card text or line again is answered from there at once, without the AI. Another AI, model or *About you* text asks again. Under a translation, **Good** / **Poor** rate it and **Ask again** gets a new one from the AI. Answers from a key on the phone are added too once the laptop is reachable. Below the AI order, Settings counts the answers and offers **Download as training examples** (all, or only those marked good) as a `.jsonl` file of chats, ready to teach a small local model; answers marked poor are never in it. The file is part of the daily backup. |
 | | Screenshot on anime cards (off) | Off: anime cards only get sentence and audio. Manga cards always get their panel. |
 | | Kanji cards (off) | Also adds one card per new kanji of a target word, in the subdeck `::Kanji`. |
+| | Anki follows Learn mode (off) | Kanji and JLPT N5/N4 words get cards in Anki (decks `Horu::…`) and the progress is shared both ways; see *Learn mode*. |
 | **Preparation** | Before you watch (on) | On the Watch screen: how much of the episode you will understand and its key new words. |
 | | Before you read (on) | The same on a manga page, for the chapter you are about to read. |
 | | Words in the list (12) | 5 to 30 key words. More words cover more of the text, but each extra word adds less. |

@@ -19,6 +19,7 @@ import { wordsReadByDay } from './text.ts';
 import { cardMade, wordState } from './knownWords.ts';
 import { getSkill, mergeIntoSkill } from './kanjiSkill.ts';
 import { getWordSkill, mergeIntoWordSkill } from './wordSkill.ts';
+import { learnStatus, learnSync, queueAnswers } from './ankiLearn.ts';
 import { aiExamples, aiLog, aiLogStats, aiNote, cardsWaiting, createCard, recordPhoneAnswer, translateOnLaptop } from './cards.ts';
 import { cardsHere } from './anki.ts';
 import { kanjiInfo, KANJI_GZ } from './kanji.ts';
@@ -98,10 +99,28 @@ export function apiRouter(): express.Router {
   );
   // The kanji collection (shared/kanjiSkill.ts): the quiz progress, kept here as a copy.
   r.get('/kanji/skill', h(() => getSkill()));
-  r.put('/kanji/skill', h((req) => mergeIntoSkill(req.body)));
+  r.put(
+    '/kanji/skill',
+    h((req) => {
+      const before = getSkill();
+      const after = mergeIntoSkill(req.body);
+      queueAnswers('kanji', before, after); // when Learn mode follows Anki: the round answers the card there
+      return after;
+    }),
+  );
   // Learn mode's word progress (shared/wordSkill.ts), kept the same way.
   r.get('/words/skill', h(() => getWordSkill()));
-  r.put('/words/skill', h((req) => mergeIntoWordSkill(req.body)));
+  r.put(
+    '/words/skill',
+    h((req) => {
+      const before = getWordSkill();
+      const after = mergeIntoWordSkill(req.body);
+      queueAnswers('word', before, after);
+      return after;
+    }),
+  );
+  r.get('/anki/learn', h(() => learnStatus()));
+  r.post('/anki/learn/sync', h(async () => (await learnSync(), learnStatus())));
   r.post(
     '/kanji',
     h((req) => kanjiInfo(String(req.body?.text ?? '').slice(0, 200))),
