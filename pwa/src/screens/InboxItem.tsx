@@ -10,6 +10,7 @@ import { TokenText } from '../components/TokenText.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { Nav } from '../components/Nav.tsx';
 import type { Candidate, CardRequest, Moment } from '../../../shared/types.ts';
+import type { GrammarPoint } from '../../../shared/grammar.ts';
 
 type Route = ReturnType<typeof cardRoute>;
 
@@ -51,6 +52,7 @@ function Editor({ moment, refresh }: { moment: Moment; refresh: () => void }) {
   const [ask, setAsk] = useState<{ req: CardRequest; route: Route }>();
   const [ankiLink, setAnkiLink] = useState<string>();
   const [hasCard, setHasCard] = useState(false);
+  const [grammarOpen, setGrammarOpen] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   const stopAt = useRef<number>();
 
@@ -326,6 +328,14 @@ function Editor({ moment, refresh }: { moment: Moment; refresh: () => void }) {
             )}
           </div>
           {hasClip && <p className="footnote">Each step moves the edge by half a second. Play “This line” to check.</p>}
+          {laptopUp() && laptopMakesCards() && !finished && (
+            <>
+              <button className="block" disabled={busy || busyStatus || !sentence} onClick={() => setGrammarOpen(true)}>
+                Mine grammar from this sentence
+              </button>
+              <p className="footnote">Pick a pattern instead of a word. It becomes a card in Horu::Grammatik::Anime, or one more example on the card the pattern already has.</p>
+            </>
+          )}
         </>
       )}
 
@@ -350,6 +360,7 @@ function Editor({ moment, refresh }: { moment: Moment; refresh: () => void }) {
           </button>
         </div>
       )}
+      {grammarOpen && <GrammarSheet sentence={sentence} context={context} moment={moment} onClose={() => setGrammarOpen(false)} />}
       {ask && (
         <CopyPrompt
           prompt={promptFor(moment, ask.req)}
@@ -376,6 +387,77 @@ function Editor({ moment, refresh }: { moment: Moment; refresh: () => void }) {
         </div>
       )}
     </div>
+  );
+}
+
+type Suggestion = GrammarPoint & { key: string; known: boolean };
+
+/** The grammar patterns the AI sees in the sentence; a tap makes the card (or adds the sentence as an example). */
+function GrammarSheet({ sentence, context, moment, onClose }: { sentence: string; context: string[]; moment: Moment; onClose: () => void }) {
+  const [data, setData] = useState<{ translation: string; patterns: Suggestion[] }>();
+  const [error, setError] = useState<string>();
+  const [done, setDone] = useState<Record<string, string>>({});
+  const [busyKey, setBusyKey] = useState<string>();
+
+  useEffect(() => {
+    let alive = true;
+    api.grammar({ sentence, context, source: moment.sourceLabel }).then(
+      (d) => alive && setData(d),
+      (e: Error) => alive && setError(e.message),
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function pick(p: Suggestion) {
+    setBusyKey(p.key);
+    setError(undefined);
+    try {
+      const made = await api.grammarCard({ sentence, translation: data?.translation ?? '', source: moment.sourceLabel, tags: [moment.kind], point: p });
+      setDone((d) => ({ ...d, [p.key]: made.created ? 'Card made' : 'Added as an example' }));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusyKey(undefined);
+    }
+  }
+
+  return (
+    <>
+      <div className="sheet-backdrop" onClick={onClose} />
+      <Sheet onClose={onClose}>
+        <h2>Grammar in this sentence</h2>
+        <p className="jp">{sentence}</p>
+        {!data && !error && (
+          <div className="banner info row">
+            <span className="spinner" />
+            <span className="grow">Looking for patterns…</span>
+          </div>
+        )}
+        {error && <div className="banner error">{error}</div>}
+        {data && <p className="footnote">{data.translation}</p>}
+        {data && data.patterns.length === 0 && <p className="footnote">Nothing here that is worth a card.</p>}
+        {data?.patterns.map((p) => (
+          <div className="card stack" key={p.key}>
+            <div>
+              <b className="jp">{p.pattern}</b> <span className="footnote">{p.level}</span>
+            </div>
+            <div className="footnote">{p.form}</div>
+            <div>{p.meaning}</div>
+            <div className="footnote">{p.explanation}</div>
+            {p.known && !done[p.key] && <div className="has-card">You already have a card for this pattern. The sentence becomes an example on it.</div>}
+            {done[p.key] ? (
+              <div className="has-card">{done[p.key]}</div>
+            ) : (
+              <button className="small primary" disabled={busyKey !== undefined} onClick={() => pick(p)}>
+                {busyKey === p.key ? 'Making…' : p.known ? 'Add as example' : 'Make card'}
+              </button>
+            )}
+          </div>
+        ))}
+      </Sheet>
+    </>
   );
 }
 

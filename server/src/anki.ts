@@ -204,7 +204,7 @@ export async function addNote(input: NoteInput): Promise<number> {
 
 let syncTimer: NodeJS.Timeout | undefined;
 /** Debounced AnkiWeb sync so a batch of cards triggers a single sync. */
-function scheduleSync(): void {
+export function scheduleSync(): void {
   clearTimeout(syncTimer);
   syncTimer = setTimeout(() => {
     invoke('sync').then(

@@ -1,3 +1,4 @@
+import { GRAMMAR_SCHEMA, grammarPrompt, parseGrammar, type GrammarInput, type GrammarResult } from './grammar.ts';
 import type { Printed } from './readings.ts';
 // Card explanations: the prompt and the AI services that answer it. Runs on the laptop (server) and on the
 // phone (PWA) alike, so it only uses fetch. `claude -p` lives in server/src/claude.ts because it needs a shell.
@@ -199,6 +200,14 @@ export async function explainWith(config: AiConfig, input: ExplainInput, profile
   const { text, label } = await ask(config, buildPrompt(input, profile), SCHEMA);
   const result = parseExplanation(text);
   if (!result?.explanation) throw new Error(`${label} returned no explanation`);
+  return result;
+}
+
+/** Asks one of the HTTP services for the grammar patterns of a sentence. */
+export async function grammarWith(config: AiConfig, input: GrammarInput, profile?: string): Promise<GrammarResult> {
+  const { text, label } = await ask(config, grammarPrompt(input, profile?.trim() || DEFAULT_PROFILE), GRAMMAR_SCHEMA);
+  const result = parseGrammar(text);
+  if (!result) throw new Error(`${label} returned no grammar patterns`);
   return result;
 }
 

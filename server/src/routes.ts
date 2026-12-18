@@ -20,6 +20,7 @@ import { cardMade, wordState } from './knownWords.ts';
 import { getSkill, mergeIntoSkill } from './kanjiSkill.ts';
 import { getWordSkill, mergeIntoWordSkill } from './wordSkill.ts';
 import { learnStatus, learnSync, queueAnswers } from './ankiLearn.ts';
+import { addGrammarCard, suggestGrammar } from './grammarCards.ts';
 import { aiExamples, aiLog, aiLogStats, aiNote, cardsWaiting, createCard, recordPhoneAnswer, translateOnLaptop } from './cards.ts';
 import { cardsHere } from './anki.ts';
 import { kanjiInfo, KANJI_GZ } from './kanji.ts';
@@ -132,6 +133,33 @@ export function apiRouter(): express.Router {
       if (!text) throw new Error('Nothing to translate');
       const context = Array.isArray(req.body?.context) ? (req.body.context as unknown[]).slice(-4).map((l) => String(l).slice(0, 300)) : [];
       return translateOnLaptop({ text, context, source: String(req.body?.source ?? '').slice(0, 200), readings: asPrinted(req.body?.readings), wordByWord: req.body?.wordByWord === true }, req.body?.fresh === true);
+    }),
+  );
+  // Grammar from a sentence: the patterns the AI sees in it, then a card (or an example on the card) for one of them.
+  r.post(
+    '/grammar',
+    h((req) => {
+      const sentence = String(req.body?.sentence ?? '').trim().slice(0, 500);
+      if (!sentence) throw new Error('Nothing to look at');
+      const context = Array.isArray(req.body?.context) ? (req.body.context as unknown[]).slice(-4).map((l) => String(l).slice(0, 300)) : [];
+      return suggestGrammar({ sentence, context, source: String(req.body?.source ?? '').slice(0, 200) }, req.body?.fresh === true);
+    }),
+  );
+  r.post(
+    '/grammar/card',
+    h((req) => {
+      const sentence = String(req.body?.sentence ?? '').trim().slice(0, 500);
+      const p = (req.body?.point ?? {}) as Record<string, unknown>;
+      const str = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
+      if (!sentence || !str(p.pattern, 80)) throw new Error('Sentence and pattern are needed');
+      const tags = Array.isArray(req.body?.tags) ? (req.body.tags as unknown[]).map((x) => str(x, 60).replace(/\s+/g, '_')).filter(Boolean).slice(0, 6) : [];
+      return addGrammarCard({
+        sentence,
+        translation: str(req.body?.translation, 500),
+        source: str(req.body?.source, 200),
+        tags,
+        point: { pattern: str(p.pattern, 80), matched: str(p.matched, 120), form: str(p.form, 120), meaning: str(p.meaning, 200), explanation: str(p.explanation, 500), level: str(p.level, 20) || 'colloquial' },
+      });
     }),
   );
   // ---- the AI log (see aiLog.ts): ratings, answers from phone keys, examples for training a model ----

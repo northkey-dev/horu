@@ -1,6 +1,7 @@
 import type { CardRequest, JimakuEntry, JimakuFile, Moment, Session, Settings, Status, Cue, Analytics } from '../../../shared/types.ts';
 import type { WordState, WordStatus } from '../../../shared/words.ts';
 import type { TranslateInput, Translation } from '../../../shared/ai.ts';
+import type { GrammarPoint } from '../../../shared/grammar.ts';
 import type { DictHit, DictInfo } from '../../../shared/yomitan.ts';
 import type { Watchlist } from '../../../shared/watchlist.ts';
 import { laptopBase, laptopUrl } from './laptop.ts';
@@ -269,6 +270,10 @@ export const api = {
   },
   ankiNoteType: () => request<{ id?: number; deck: string }>('GET', '/api/anki/notetype', undefined, {}, 20_000),
   hasCards: (words: string[]) => request<{ existing: string[] }>('POST', '/api/anki/has-cards', { words }).then((r) => r.existing),
+  grammar: (input: { sentence: string; context: string[]; source: string; fresh?: boolean }) =>
+    request<{ translation: string; patterns: (GrammarPoint & { key: string; known: boolean })[] }>('POST', '/api/grammar', input, {}, SLOW),
+  grammarCard: (body: { sentence: string; translation: string; source: string; tags: string[]; point: GrammarPoint }) =>
+    request<{ created: boolean; deck: string; noteId: number }>('POST', '/api/grammar/card', body, {}, SLOW),
   translate: (input: TranslateInput & { fresh?: boolean }) => request<Translation>('POST', '/api/translate', input, {}, SLOW),
   /** Marks a laptop answer good (1) or poor (-1) in its AI log */
   rateAnswer: (ref: string, rating: 1 | -1) => request('POST', '/api/ai/rate', { ref, rating }),

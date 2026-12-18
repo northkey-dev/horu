@@ -146,6 +146,8 @@ Horu has two modes on the same data, each with its own tab bar. **Anime & Manga*
 
 **Anki follows Learn mode** (*Settings → Anki follows Learn mode*, needs Anki on the server or laptop). Anki then holds the schedule of every kanji and word that has a card, and Learn mode follows it. Kanji you learned and the JLPT N5 and N4 words get cards in the decks `Horu::Kanji`, `Horu::Wörter::N5` and `Horu::Wörter::N4`; what you already have in Learn mode enters Anki as review cards with the interval of its box. A round here answers the card in Anki when it is due there; a review in Anki moves the box, the stamp and the due day here. So a review is asked once, where you do it, and Progress shows what Anki knows. The sentence cards live in `Horu::Sätze`. A kanji stamp can now come from Anki: gold from a card interval of three weeks. Horu syncs with AnkiWeb every 30 minutes and after rounds. The N4 deck gives no new cards until N5 is nearly done (change it in Anki's deck options). State: `data/anki-learn.json`.
 
+**Grammar from a sentence.** In an inbox item, *Mine grammar from this sentence* asks the AI for the grammar patterns of the line (not for a word). A tap on a pattern makes a card in `Horu::Grammatik::Anime` (note type `Horu Grammar`, 2 new cards a day); when the pattern has a card already, in any deck, the sentence becomes one more example on it. Needs Anki on the server or laptop.
+
 Kanji and word progress are kept on the phone and copied to the laptop (`data/kanji-skill.json`, `data/word-skill.json`, both part of the backup and the phone backup). The laptop downloads the stroke order (KanjiVG), the kanji levels (kanji-data) and the JLPT lists once at start into `data/dict/` (`strokes.json`, `learn.json`).
 
 ## The List tab

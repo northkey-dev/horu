@@ -5,6 +5,8 @@ import { dayKey, refreshAnki } from './analytics.ts';
 import { ensureAnki, ensureDeck, invoke, type CardInfo } from './anki.ts';
 import { ensureKanjiModel, KANJI_MODEL, loadKanjidic } from './kanji.ts';
 import { applyAnkiSkill, getSkill } from './kanjiSkill.ts';
+import { listDicts, lookup as lookupDictionaries } from './dicts.ts';
+import { lookupIndex } from './dict.ts';
 import { applyAnkiWordSkill, getWordSkill } from './wordSkill.ts';
 import { readJsonKeepingDamaged } from './jsonFile.ts';
 import { log } from './log.ts';
@@ -12,7 +14,8 @@ import { escapeHtml } from '../../shared/furigana.ts';
 import { DECK_KANJI, DECK_SENTENCES, NEW_PER_DAY, wordDeck } from '../../shared/ankiDecks.ts';
 import { addDays, answerFor, daysFrom, intervalForBox, skillFromAnki, type AnkiReview } from '../../shared/ankiSkill.ts';
 import type { SkillMap } from '../../shared/kanjiSkill.ts';
-import type { JlptWord, LearnData } from '../../shared/learnData.ts';
+import type { JlptWord, KanjiLevel, LearnData } from '../../shared/learnData.ts';
+import { sortWords, wordScore } from '../../shared/wordOrder.ts';
 import { MODEL_NAME as SENTENCE_MODEL } from '../../shared/notetype.ts';
 
 // Learn mode follows Anki (Settings → "Anki follows Learn mode"). Anki on the server holds the schedule of every
@@ -32,6 +35,8 @@ type State = {
   outbox: Pending[];
   sentencesMoved?: boolean;
   n4Open?: boolean;
+  /** The new word cards were put in order of usefulness (wordOrder.ts): by a frequency list, or by the stand-in */
+  wordsOrdered?: 'frequency' | 'stand-in';
   lastRun?: string;
   lastError?: string;
 };
@@ -79,16 +84,28 @@ async function ensureWordModel(): Promise<void> {
 
 // ---- Learn data (JLPT words), built by learnData.ts ----
 
-let learnCache: { mtime: number; words: JlptWord[] } | undefined;
-function jlptWords(): JlptWord[] {
+let learnCache: { mtime: number; data: LearnData } | undefined;
+function learnData(): LearnData {
   const file = path.join(DICT_DIR, 'learn.json');
   try {
     const mtime = fs.statSync(file).mtimeMs;
-    if (learnCache?.mtime !== mtime) learnCache = { mtime, words: (JSON.parse(fs.readFileSync(file, 'utf8')) as LearnData).words };
-    return learnCache.words;
+    if (learnCache?.mtime !== mtime) learnCache = { mtime, data: JSON.parse(fs.readFileSync(file, 'utf8')) as LearnData };
+    return learnCache.data;
   } catch {
-    return [];
+    return { kanji: {}, words: [] };
   }
+}
+const jlptWords = (): JlptWord[] => learnData().words;
+
+/** How early a word should come: a frequency list you imported if it has the word, else wordOrder.ts's stand-in. */
+function wordScorer(): (word: string) => number {
+  const kanji: Record<string, KanjiLevel> = learnData().kanji;
+  const index = lookupIndex();
+  return (word) => {
+    const rank = lookupDictionaries([word])[word]?.freq?.rank;
+    const entries = index?.get(word);
+    return wordScore(word, kanji, { rank, common: entries ? entries.some((e) => e[2] === 1) : undefined });
+  };
 }
 
 // ---- Anki ----
@@ -169,6 +186,32 @@ async function moveSentences(): Promise<void> {
   save();
 }
 
+/**
+ * One time (and once more when a frequency list gets imported): the word cards that are still new are made again in the order of wordOrder.ts (the most useful first)
+ * instead of the order of the JLPT lists. Anki cannot move a card through AnkiConnect, so the cards that were never
+ * answered are deleted here and the next step (buildCards) adds them again in order. A card with any review, one
+ * that is not in the list any more, or one that is not in a Horu word deck stays as it is.
+ */
+async function orderNewWords(): Promise<void> {
+  const byFrequency = listDicts().some((d) => d.counts.freq > 0);
+  if (state.wordsOrdered === 'frequency' || (state.wordsOrdered && !byFrequency)) return;
+  const known = new Set(jlptWords().map((w) => w[0]));
+  const ids = await invoke<number[]>('findCards', { query: `"note:${WORD_MODEL}" is:new` });
+  const rows: CardInfo[] = [];
+  for (let i = 0; i < ids.length; i += 500) rows.push(...(await invoke<CardInfo[]>('cardsInfo', { cards: ids.slice(i, i + 500), fields: FIELDS })));
+  const candidates = rows.filter((r) => /^Horu::Wörter::N[45]$/.test(r.deckName) && known.has(r.fields.Word?.value.trim() ?? ''));
+  const untouched: CardInfo[] = [];
+  for (let i = 0; i < candidates.length; i += 300) {
+    const part = candidates.slice(i, i + 300);
+    const logs = await invoke<Record<string, unknown[]>>('getReviewsOfCards', { cards: part.map((r) => String(r.cardId)) });
+    untouched.push(...part.filter((r) => r.reps === 0 && !(logs[String(r.cardId)] ?? []).length));
+  }
+  if (untouched.length) await invoke('deleteNotes', { notes: [...new Set(untouched.map((r) => r.note))] });
+  log.info(`Anki: ${untouched.length} unanswered word cards are made again in order of usefulness (${byFrequency ? 'by the frequency list' : 'by the stand-in, no frequency list imported'})`);
+  state.wordsOrdered = byFrequency ? 'frequency' : 'stand-in';
+  save();
+}
+
 /** N4 words start coming once only a few N5 words are still new. */
 async function openN4(): Promise<void> {
   if (state.n4Open) return;
@@ -213,7 +256,8 @@ async function buildCards(kind: Kind, index: Map<string, CardInfo>): Promise<num
       tags: ['horu', `jlpt-n${w[3]}`],
     });
     const wanted = new Set(learned);
-    for (const w of words) {
+    const score = wordScorer();
+    for (const w of sortWords(words, (x) => score(x[0]))) {
       if ((w[3] === 5 || w[3] === 4 || wanted.has(w[0])) && !have.has(w[0])) {
         if (w[3] !== 5 && w[3] !== 4) await ensureDeck(wordDeck(w[3]), 0);
         notes.push(note(w));
@@ -306,6 +350,7 @@ async function runCycle(): Promise<void> {
   await invoke('sync').catch((e) => log.warn('AnkiWeb sync before Learn sync failed:', (e as Error).message));
   await moveSentences();
   await ensureStructure();
+  await orderNewWords();
   const index: Record<Kind, Map<string, CardInfo>> = { kanji: await indexCards('kanji'), word: await indexCards('word') };
   const done = { answered: await flushOutbox(index), created: 0, seeded: 0, pulled: 0 };
   for (const kind of ['kanji', 'word'] as const) {

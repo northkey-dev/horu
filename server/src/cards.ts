@@ -1,8 +1,8 @@
 import { speak, ttsOn } from './tts.ts';
 import fs from 'node:fs';
 import { cutClip } from './audio.ts';
-import { ClaudeError, explain, translate } from './claude.ts';
-import { AI_LABELS, DEFAULT_MODELS, ENGINE_LABELS, aiChain, buildPrompt, explainWith, translatePrompt, translateWith, type AiEngine, type ExplainInput, type Explanation, type TranslateInput, type Translation } from '../../shared/ai.ts';
+import { ClaudeError, explain, grammar, translate } from './claude.ts';
+import { AI_LABELS, DEFAULT_MODELS, ENGINE_LABELS, aiChain, buildPrompt, explainWith, grammarWith, translatePrompt, translateWith, type AiEngine, type ExplainInput, type Explanation, type TranslateInput, type Translation } from '../../shared/ai.ts';
 import { aiKey, createAiLog, trainingLines } from './aiLog.ts';
 import { ChainError, runChain } from './aiChain.ts';
 import path from 'node:path';
@@ -18,6 +18,7 @@ import { DATA_DIR, getSettings, writeJsonAtomic } from './config.ts';
 import { readJsonKeepingDamaged } from './jsonFile.ts';
 import * as store from './store.ts';
 import type { CardRequest } from '../../shared/types.ts';
+import { grammarPrompt, type GrammarInput, type GrammarResult } from '../../shared/grammar.ts';
 
 // Inbox item -> Anki note. Runs one card at a time (claude calls are the slow part).
 
@@ -177,10 +178,10 @@ const configOf = (engine: Exclude<AiEngine, 'claude'>) => {
   const s = getSettings();
   return { service: engine, key: engine === 'ollama' ? '' : s[KEY_OF[engine]], model: s[MODEL_OF[engine]], url: s.ollamaUrl };
 };
-const keyFor = (kind: 'explain' | 'translate', engine: AiEngine, parts: unknown[]) => aiKey(kind, engine, modelOf(engine), getSettings().learnerProfile, parts);
+const keyFor = (kind: 'explain' | 'translate' | 'grammar', engine: AiEngine, parts: unknown[]) => aiKey(kind, engine, modelOf(engine), getSettings().learnerProfile, parts);
 
 /** Asks the AIs in order and logs the answer of the one that gave it. A known request is answered without any. */
-async function ask<I, O>(kind: 'explain' | 'translate', input: I, parts: unknown[], viaClaude: (i: I) => Promise<O>, via: (c: ReturnType<typeof configOf>, i: I, profile: string) => Promise<O>, fresh: boolean): Promise<{ output: O; ref: string }> {
+async function ask<I, O>(kind: 'explain' | 'translate' | 'grammar', input: I, parts: unknown[], viaClaude: (i: I) => Promise<O>, via: (c: ReturnType<typeof configOf>, i: I, profile: string) => Promise<O>, fresh: boolean): Promise<{ output: O; ref: string }> {
   const engines = engineOrder();
   if (!fresh) {
     for (const engine of engines) {
@@ -213,6 +214,12 @@ export async function translateOnLaptop(input: TranslateInput, fresh = false): P
   return { ...output, ref };
 }
 
+/** The grammar patterns of a sentence; a known sentence is not asked again. */
+export async function grammarOnLaptop(input: GrammarInput, fresh = false): Promise<GrammarResult> {
+  const { output } = await ask('grammar', input, [input.sentence, input.context], grammar, grammarWith, fresh);
+  return { ...output };
+}
+
 /** Counts for Settings: all answers and how many are rated. */
 export function aiLogStats(): { count: number; good: number; bad: number } {
   const all = aiLog.all();
@@ -221,7 +228,7 @@ export function aiLogStats(): { count: number; good: number; bad: number } {
 
 /** The log as chat examples for teaching a model (one JSON line each). Rated: only the answers marked good. */
 export function aiExamples(rated: boolean): string {
-  const lines = trainingLines(aiLog.all(), (e) => (e.kind === 'explain' ? buildPrompt(e.input as ExplainInput, e.profile) : translatePrompt(e.input as TranslateInput, e.profile)), rated);
+  const lines = trainingLines(aiLog.all(), (e) => (e.kind === 'explain' ? buildPrompt(e.input as ExplainInput, e.profile) : e.kind === 'grammar' ? grammarPrompt(e.input as GrammarInput, e.profile) : translatePrompt(e.input as TranslateInput, e.profile)), rated);
   return lines.length ? `${lines.join('\n')}\n` : '';
 }
 

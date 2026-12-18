@@ -1,7 +1,8 @@
 import { DATA_DIR, getSettings } from './config.ts';
 import { run } from './proc.ts';
 import { log } from './log.ts';
-import { buildPrompt, parseTranslation, SCHEMA, translatePrompt, TRANSLATE_SCHEMA, type ExplainInput, type Explanation, type TranslateInput, type Translation } from '../../shared/ai.ts';
+import { GRAMMAR_SCHEMA, grammarPrompt, parseGrammar, type GrammarInput, type GrammarResult } from '../../shared/grammar.ts';
+import { buildPrompt, DEFAULT_PROFILE, parseTranslation, SCHEMA, translatePrompt, TRANSLATE_SCHEMA, type ExplainInput, type Explanation, type TranslateInput, type Translation } from '../../shared/ai.ts';
 
 // Card explanations and translations via Claude Code in headless mode (`claude -p`). Uses the
 // user's Claude subscription, so there are no API costs.
@@ -50,6 +51,13 @@ export async function explain(input: ExplainInput): Promise<Explanation> {
 export async function translate(input: TranslateInput): Promise<Translation> {
   const data = parseTranslation(JSON.stringify((await ask(translatePrompt(input, getSettings().learnerProfile), TRANSLATE_SCHEMA)) ?? {}));
   if (!data) throw new Error('Claude returned no translation');
+  return data;
+}
+
+export async function grammar(input: GrammarInput): Promise<GrammarResult> {
+  const profile = getSettings().learnerProfile.trim() || DEFAULT_PROFILE;
+  const data = parseGrammar(JSON.stringify((await ask(grammarPrompt(input, profile), GRAMMAR_SCHEMA)) ?? {}));
+  if (!data) throw new Error('Claude returned no grammar patterns');
   return data;
 }
 

@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 
 export type AiRecord = {
   t: string;
-  kind: 'explain' | 'translate';
+  kind: 'explain' | 'translate' | 'grammar';
   /** Who answered: claude, gemini, anthropic, openai, ollama */
   engine: string;
   model: string;
