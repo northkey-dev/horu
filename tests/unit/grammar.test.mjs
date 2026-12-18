@@ -36,3 +36,15 @@ test('the prompt names the sentence, the source and the learner', () => {
   const p = grammarPrompt({ sentence: '行っちゃった', context: ['前の行'], source: 'Anime X' }, 'N4 learner');
   for (const part of ['行っちゃった', 'Anime X', 'N4 learner', '前の行']) assert.ok(p.includes(part), part);
 });
+
+import { wordFurigana } from '../../shared/furigana.ts';
+
+test('furigana of a word sits over the kanji, okurigana stays outside', () => {
+  assert.equal(wordFurigana('食べる', 'たべる'), '<ruby>食<rt>た</rt></ruby>べる');
+  assert.equal(wordFurigana('日本', 'にほん'), '<ruby>日本<rt>にほん</rt></ruby>');
+  assert.equal(wordFurigana('これ', 'これ'), 'これ');
+  assert.equal(wordFurigana('大きい', 'おおきい'), '<ruby>大<rt>おお</rt></ruby>きい');
+  assert.equal(wordFurigana('食べる', ''), '食べる');
+  // a form that cannot be aligned still gets the reading over the whole word
+  assert.equal(wordFurigana('足; 脚', 'あし'), '<ruby>足; 脚<rt>あし</rt></ruby>');
+});

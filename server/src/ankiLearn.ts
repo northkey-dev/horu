@@ -10,7 +10,7 @@ import { lookupIndex } from './dict.ts';
 import { applyAnkiWordSkill, getWordSkill } from './wordSkill.ts';
 import { readJsonKeepingDamaged } from './jsonFile.ts';
 import { log } from './log.ts';
-import { escapeHtml } from '../../shared/furigana.ts';
+import { escapeHtml, wordFurigana } from '../../shared/furigana.ts';
 import { DECK_KANJI, DECK_SENTENCES, NEW_PER_DAY, wordDeck } from '../../shared/ankiDecks.ts';
 import { addDays, answerFor, daysFrom, intervalForBox, skillFromAnki, type AnkiReview } from '../../shared/ankiSkill.ts';
 import type { SkillMap } from '../../shared/kanjiSkill.ts';
@@ -57,7 +57,8 @@ const TRACKS = {
 // ---- the word note type ----
 
 const WORD_FRONT = `<div class="word">{{Word}}</div>`;
-const WORD_BACK = `{{FrontSide}}<hr id="answer">
+// The back shows the word with furigana over its kanji (field WordFurigana); the front stays bare, so the reading can be recalled.
+const WORD_BACK = `<div class="word">{{#WordFurigana}}{{WordFurigana}}{{/WordFurigana}}{{^WordFurigana}}{{Word}}{{/WordFurigana}}</div><hr id="answer">
 <div class="reading">{{Reading}}</div>
 <div class="meaning">{{Meaning}}</div>
 <div class="level">{{Level}}</div>
@@ -65,21 +66,46 @@ const WORD_BACK = `{{FrontSide}}<hr id="answer">
 const WORD_CSS = `.card { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; text-align: center; background: #fafafa; color: #1d1d1f; }
 .nightMode.card, .night_mode .card { background: #1e1e1e; color: #eee; }
 .word { font-size: 52px; margin: 28px 0; }
+.word rt { font-size: 18px; color: #868e96; }
 .reading { font-size: 28px; margin: 8px 0; }
 .meaning { font-size: 22px; margin: 10px 0; }
 .level { font-size: 12px; color: #868e96; margin-top: 16px; }`;
 
 async function ensureWordModel(): Promise<void> {
   const models = await invoke<string[]>('modelNames');
-  if (models.includes(WORD_MODEL)) return;
-  await invoke('createModel', {
-    modelName: WORD_MODEL,
-    inOrderFields: ['Word', 'Reading', 'Meaning', 'Level'],
-    css: WORD_CSS,
-    isCloze: false,
-    cardTemplates: [{ Name: 'Word', Front: WORD_FRONT, Back: WORD_BACK }],
-  });
-  log.info('Created Anki note type', WORD_MODEL);
+  if (!models.includes(WORD_MODEL)) {
+    await invoke('createModel', {
+      modelName: WORD_MODEL,
+      inOrderFields: ['Word', 'Reading', 'Meaning', 'Level', 'WordFurigana'],
+      css: WORD_CSS,
+      isCloze: false,
+      cardTemplates: [{ Name: 'Word', Front: WORD_FRONT, Back: WORD_BACK }],
+    });
+    log.info('Created Anki note type', WORD_MODEL);
+    return;
+  }
+  // A note type from before the furigana: add the field and the new back (the cards are filled in fillFurigana).
+  const fields = await invoke<string[]>('modelFieldNames', { modelName: WORD_MODEL });
+  if (fields.includes('WordFurigana')) return;
+  await invoke('modelFieldAdd', { modelName: WORD_MODEL, fieldName: 'WordFurigana' });
+  await invoke('updateModelTemplates', { model: { name: WORD_MODEL, templates: { Word: { Front: WORD_FRONT, Back: WORD_BACK } } } });
+  await invoke('updateModelStyling', { model: { name: WORD_MODEL, css: WORD_CSS } });
+  log.info('Anki note type', WORD_MODEL, 'now shows furigana on the back');
+}
+
+/** Fills WordFurigana of the word notes that have none yet (the cards made before it existed). */
+async function fillFurigana(index: Map<string, CardInfo>): Promise<number> {
+  const todo = [...index.values()].filter((r) => !r.fields.WordFurigana?.value.trim() && r.fields.Reading?.value.trim());
+  for (let i = 0; i < todo.length; i += 200) {
+    await invoke('multi', {
+      actions: todo.slice(i, i + 200).map((r) => ({
+        action: 'updateNoteFields',
+        params: { note: { id: r.note, fields: { WordFurigana: wordFurigana(r.fields.Word.value.trim(), r.fields.Reading.value.trim()) } } },
+      })),
+    });
+  }
+  if (todo.length) log.info(`Anki: furigana added to ${todo.length} word cards`);
+  return todo.length;
 }
 
 // ---- Learn data (JLPT words), built by learnData.ts ----
@@ -251,7 +277,7 @@ async function buildCards(kind: Kind, index: Map<string, CardInfo>): Promise<num
     const note = (w: JlptWord) => ({
       deckName: wordDeck(w[3]),
       modelName: WORD_MODEL,
-      fields: { Word: w[0], Reading: w[1], Meaning: escapeHtml(w[2]), Level: `JLPT N${w[3]}` },
+      fields: { Word: w[0], Reading: w[1], Meaning: escapeHtml(w[2]), Level: `JLPT N${w[3]}`, WordFurigana: wordFurigana(w[0], w[1]) },
       options: { allowDuplicate: false },
       tags: ['horu', `jlpt-n${w[3]}`],
     });
@@ -353,6 +379,7 @@ async function runCycle(): Promise<void> {
   await orderNewWords();
   const index: Record<Kind, Map<string, CardInfo>> = { kanji: await indexCards('kanji'), word: await indexCards('word') };
   const done = { answered: await flushOutbox(index), created: 0, seeded: 0, pulled: 0 };
+  await fillFurigana(index.word);
   for (const kind of ['kanji', 'word'] as const) {
     const created = await buildCards(kind, index[kind]);
     if (created) index[kind] = await indexCards(kind);

@@ -19,6 +19,13 @@ export function alignReading(surface: string, reading: string): { text: string; 
   return runs.map((run, i) => (KANJI.test(run) ? { text: run, ruby: match[i + 1] } : { text: run }));
 }
 
+/** A word as HTML with <ruby> furigana over each kanji run (食べる: 食 gets た). Without kanji, or without a reading, it stays plain. */
+export function wordFurigana(word: string, reading: string): string {
+  return alignReading(word, reading)
+    .map((s) => (s.ruby ? `<ruby>${escapeHtml(s.text)}<rt>${escapeHtml(s.ruby)}</rt></ruby>` : escapeHtml(s.text)))
+    .join('');
+}
+
 export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
