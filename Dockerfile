@@ -28,6 +28,7 @@ RUN set -eux; \
     packages="ffmpeg curl ca-certificates tini"; \
     case ",$MODULES," in *,manga,*|*,whisper,*|*,tts,*) packages="$packages python3 python3-venv libgl1 libglib2.0-0 libsndfile1";; esac; \
     case ",$MODULES," in *,manga,*) packages="$packages openjdk-21-jre-headless";; esac; \
+    printf 'Acquire::http::Pipeline-Depth "0";\nAcquire::Retries "5";\n' > /etc/apt/apt.conf.d/99-no-pipelining; \
     apt-get update; \
     ok=; for try in 1 2 3 4 5 6; do apt-get install -y --no-install-recommends $packages && ok=1 && break; echo "apt-get install failed (try $try), downloading again"; sleep 10; apt-get update; done; \
     [ -n "$ok" ]; \
