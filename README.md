@@ -329,7 +329,7 @@ About saving on the phone:
 | *Manage sources* is empty | No repository set (Settings → Manga → Extension repository), or the source you look for is marked 18+ (switch on *Show 18+ sources*). |
 | Red notice "This chapter is in Chinese" | The source's edition is Chinese. Remove the manga and try another source. |
 | Pages show, but no bubble can be tapped | The text recognition (mokuro) is not installed on the laptop. Add the manga module with `scripts\install.ps1 -Modules manga` (`bash scripts/install.sh --modules manga`), then **Cancel** and **Download** the chapter again. |
-| A chapter says *Error* | The message under the name says what failed in plain words, for example "The source refused the download (blocked by the site, rate limit or Cloudflare)". Horu tries again by itself every half hour and whenever you turn a page; **Resume** tries right away. |
+| A chapter says *Error* | The message under the name says what failed in plain words, for example "The source refused the download (blocked by the site, rate limit or Cloudflare)". Horu tries again by itself every half hour and whenever you turn a page; **Resume** tries right away. When a source has changed its keys, Horu restarts Suwayomi by itself (at most once an hour), so that chapter takes some seconds longer. |
 | "This chapter was deleted…" | You deleted or cancelled it. Use **Download** in the chapter list. |
 | Nothing works away from home | The laptop is off or not reachable. Chapters saved on the phone still open. |
 | A word has no dictionary entry | Look at the kanji list under it; for text that is not Japanese at all it says so. |

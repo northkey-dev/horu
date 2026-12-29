@@ -101,6 +101,7 @@ test('manga errors: source failures are explained in plain words', async () => {
   const { friendlyMangaError } = await import('../../shared/mangaErrors.ts');
   assert.match(friendlyMangaError('Page download failed: 403'), /refused the download/);
   assert.match(friendlyMangaError('Page download failed: 404'), /no longer has/);
+  assert.match(friendlyMangaError('Suwayomi: eu.kanade.tachiyomi.network.interceptor.CFClearance$CloudflareBypassException'), /refused the request/);
   assert.match(friendlyMangaError('fetch failed'), /cannot be reached/);
   assert.match(friendlyMangaError('The operation was aborted due to timeout'), /too long/);
   assert.equal(friendlyMangaError('Something else'), 'Something else');

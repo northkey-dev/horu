@@ -3,6 +3,7 @@ import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { DATA_DIR, TOOLS_DIR, getSettings } from '../config.ts';
 import { log } from '../log.ts';
+import { withFreshKeys } from './staleKeys.ts';
 
 // Suwayomi-Server (https://github.com/Suwayomi/Suwayomi-Server) provides manga
 // sources through the community-maintained Mihon/Tachiyomi extensions. Horu
@@ -39,57 +40,91 @@ async function reachable(): Promise<boolean> {
 }
 
 export function ensureSuwayomi(): Promise<void> {
-  starting ??= (async () => {
-    if (await reachable()) return void (await ensureExtensionStore());
-    if (!suwayomiInstalled()) throw new Error('Suwayomi is not installed (tools/suwayomi).');
-    log.info('Starting Suwayomi…');
-    const prop = (k: string, v: string) => `-Dsuwayomi.tachidesk.config.server.${k}=${v}`;
-    child = spawn(
-      JAVA,
-      [
-        prop('initialOpenInBrowserEnabled', 'false'),
-        prop('systemTrayEnabled', 'false'),
-        prop('rootDir', path.join(DATA_DIR, 'suwayomi')),
-        '-jar',
-        JAR,
-      ],
-      { cwd: SUWAYOMI_DIR, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] },
-    );
-    // Keep the last lines of output so a failed start can say why.
-    const tail: string[] = [];
-    const keep = (d: Buffer) => {
-      tail.push(...d.toString('utf8').split(/\r?\n/).filter(Boolean));
-      tail.splice(0, tail.length - 15);
-    };
-    child.stdout!.on('data', keep);
-    child.stderr!.on('data', keep);
-    let exitCode: number | null | undefined;
-    child.on('exit', (code) => {
-      log.info(`Suwayomi exited (${code})`);
-      if (code) log.warn('Suwayomi output:\n' + tail.join('\n'));
-      exitCode = code;
-      child = undefined;
-    });
-    for (let i = 0; i < 90; i++) {
-      await new Promise((r) => setTimeout(r, 1000));
-      if (exitCode !== undefined) throw new Error(`Suwayomi stopped during start (exit ${exitCode}). Details in horu.log.`);
-      if (await reachable()) {
-        await ensureExtensionStore();
-        return;
-      }
+  return starting ?? hold(launch());
+}
+
+/** Everything that needs Suwayomi waits for this start (or restart). */
+function hold(work: Promise<void>): Promise<void> {
+  const held = work.finally(() => {
+    if (starting === held) starting = undefined;
+  });
+  starting = held;
+  return held;
+}
+
+async function launch(): Promise<void> {
+  if (await reachable()) return void (await ensureExtensionStore());
+  if (!suwayomiInstalled()) throw new Error('Suwayomi is not installed (tools/suwayomi).');
+  log.info('Starting Suwayomi…');
+  const prop = (k: string, v: string) => `-Dsuwayomi.tachidesk.config.server.${k}=${v}`;
+  child = spawn(
+    JAVA,
+    [
+      prop('initialOpenInBrowserEnabled', 'false'),
+      prop('systemTrayEnabled', 'false'),
+      prop('rootDir', path.join(DATA_DIR, 'suwayomi')),
+      '-jar',
+      JAR,
+    ],
+    { cwd: SUWAYOMI_DIR, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  // Keep the last lines of output so a failed start can say why.
+  const tail: string[] = [];
+  const keep = (d: Buffer) => {
+    tail.push(...d.toString('utf8').split(/\r?\n/).filter(Boolean));
+    tail.splice(0, tail.length - 15);
+  };
+  child.stdout!.on('data', keep);
+  child.stderr!.on('data', keep);
+  let exitCode: number | null | undefined;
+  child.on('exit', (code) => {
+    log.info(`Suwayomi exited (${code})`);
+    if (code) log.warn('Suwayomi output:\n' + tail.join('\n'));
+    exitCode = code;
+    child = undefined;
+  });
+  for (let i = 0; i < 90; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    if (exitCode !== undefined) throw new Error(`Suwayomi stopped during start (exit ${exitCode}). Details in horu.log.`);
+    if (await reachable()) {
+      await ensureExtensionStore();
+      return;
     }
-    throw new Error('Suwayomi did not start within 90 s.');
-  })().finally(() => (starting = undefined));
-  return starting;
+  }
+  throw new Error('Suwayomi did not start within 90 s.');
 }
 
 export function stopSuwayomi(): void {
   child?.kill();
 }
 
-export async function gql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
-  await ensureSuwayomi();
-  return rawGql<T>(query, variables);
+function restartSuwayomi(): Promise<void> {
+  log.info('Restarting Suwayomi: the source refused its keys (or Cloudflare blocks it)');
+  const before = starting;
+  return hold(
+    (async () => {
+      await before?.catch(() => {});
+      const old = child;
+      if (old) {
+        // Its database is locked until it is gone.
+        const gone = new Promise((r) => old.once('exit', r));
+        old.kill();
+        const force = setTimeout(() => old.kill('SIGKILL'), 15_000);
+        await gone;
+        clearTimeout(force);
+      }
+      await launch();
+    })(),
+  );
+}
+
+const freshKeys = withFreshKeys({ canRestart: () => child !== undefined, restart: restartSuwayomi });
+
+export function gql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+  return freshKeys(async () => {
+    await ensureSuwayomi();
+    return rawGql<T>(query, variables);
+  });
 }
 
 async function rawGql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
@@ -105,12 +140,14 @@ async function rawGql<T>(query: string, variables: Record<string, unknown> = {})
 }
 
 /** Downloads an image/page through Suwayomi (relative paths like /api/v1/manga/1/chapter/2/page/0). */
-export async function fetchBinary(urlPath: string): Promise<{ bytes: Buffer; type: string }> {
-  await ensureSuwayomi();
-  const url = urlPath.startsWith('http') ? urlPath : `${base()}${urlPath}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(120_000) });
-  if (!res.ok) throw new Error(`Page download failed: ${res.status}`);
-  return { bytes: Buffer.from(await res.arrayBuffer()), type: res.headers.get('content-type') ?? 'image/jpeg' };
+export function fetchBinary(urlPath: string): Promise<{ bytes: Buffer; type: string }> {
+  return freshKeys(async () => {
+    await ensureSuwayomi();
+    const url = urlPath.startsWith('http') ? urlPath : `${base()}${urlPath}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+    if (!res.ok) throw new Error(`Page download failed: ${res.status}`);
+    return { bytes: Buffer.from(await res.arrayBuffer()), type: res.headers.get('content-type') ?? 'image/jpeg' };
+  });
 }
 
 /** Adds the extension repository from Settings → Manga to Suwayomi (Horu ships none: the user chooses). */

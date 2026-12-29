@@ -2,6 +2,11 @@
 
 Release numbers follow `package.json`. The app, the laptop service and the Chrome extension share one number.
 
+## 1.9.1 (2026-12-29)
+
+- Manga: chapters load again by themselves after a source changed its keys. MangaFire replaces them every day or two; Suwayomi took the refusal for a Cloudflare block (`CloudflareBypassException`) and kept the old keys until it was started again. Horu now restarts it and asks once more, at most once an hour (a real block gives the same error). Only a Suwayomi that Horu started itself is restarted.
+- When the source still refuses, the error under the chapter is in plain words.
+
 ## 1.9.0 (2026-12-18)
 
 - **Anki follows Learn mode** (*Settings → Cards on the laptop → Anki follows Learn mode*, off by default). Anki on the server holds the schedule of every kanji and JLPT word that has a card there, and Learn mode follows it:
